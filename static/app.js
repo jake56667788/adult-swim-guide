@@ -52,14 +52,26 @@ async function loadCurrentEpisode() {
     }
 }
 
+// Format time to user's local timezone
+function formatLocalTime(isoString) {
+    const date = new Date(isoString);
+    return date.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+    });
+}
+
 // Format episode card
 function formatEpisodeCard(episode) {
     const seasonEp = episode.seasonNumber && episode.episodeNumber
         ? `S${String(episode.seasonNumber).padStart(2, '0')}E${String(episode.episodeNumber).padStart(2, '0')}`
         : 'S??E??';
 
+    const localTime = formatLocalTime(episode.startTime);
+
     return `
-        <div class="episode-time">${episode.startTimeFormatted}</div>
+        <div class="episode-time">${localTime}</div>
         <div class="episode-title">${episode.episodeName}</div>
         <div class="episode-meta">${seasonEp} • ${episode.duration} minutes</div>
     `;
@@ -104,9 +116,11 @@ function displaySchedule(scheduleData) {
             ? `S${String(episode.seasonNumber).padStart(2, '0')}E${String(episode.episodeNumber).padStart(2, '0')}`
             : 'S??E??';
 
+        const localTime = formatLocalTime(episode.startTime);
+
         return `
             <div class="schedule-item">
-                <div class="schedule-time">${episode.startTimeFormatted}</div>
+                <div class="schedule-time">${localTime}</div>
                 <div class="schedule-details">
                     <div class="schedule-title">${episode.episodeName}</div>
                     <div class="schedule-meta">${seasonEp} • ${episode.duration} min</div>
