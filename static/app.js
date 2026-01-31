@@ -73,6 +73,24 @@ function formatLocalTime(timeValue) {
     });
 }
 
+// Rick-style break quotes
+const RICK_BREAK_QUOTES = [
+    { title: "Wubba Lubba Dub Dub!", desc: "Time to get schwifty with some snacks" },
+    { title: "Get Some Szechuan Sauce", desc: "I'm not driven by avenging my dead family, I'm driven by finding that sauce" },
+    { title: "Hit The Bathroom, Morty", desc: "Don't be gross, Morty. Just go." },
+    { title: "Snack Break, B*tch!", desc: "I turned myself into a snack, Morty!" },
+    { title: "Commercial Break", desc: "Nobody exists on purpose. Go get food." },
+    { title: "Interdimensional Snack Run", desc: "In another dimension, you already have snacks" },
+    { title: "Time For Meeseeks", desc: "Look at me! I'm Mr. Meeseeks! Get some food!" },
+    { title: "Portal To The Kitchen", desc: "20 minute adventure, in and out" },
+    { title: "Existence Is Pain", desc: "But snacks make it bearable. Go get some." },
+    { title: "Pickle Rick Break", desc: "I'm Pickle Riiiick! Now go eat something" }
+];
+
+function getRandomRickQuote() {
+    return RICK_BREAK_QUOTES[Math.floor(Math.random() * RICK_BREAK_QUOTES.length)];
+}
+
 // Format episode card
 function formatEpisodeCard(episode) {
     const seasonEp = episode.seasonNumber && episode.episodeNumber
@@ -113,7 +131,7 @@ async function loadSchedule(hours) {
     }
 }
 
-// Display schedule
+// Display schedule with break detection
 function displaySchedule(scheduleData) {
     const scheduleList = document.getElementById('schedule-list');
 
@@ -122,14 +140,39 @@ function displaySchedule(scheduleData) {
         return;
     }
 
-    scheduleList.innerHTML = scheduleData.map(episode => {
+    let html = '';
+
+    for (let i = 0; i < scheduleData.length; i++) {
+        const episode = scheduleData[i];
         const seasonEp = episode.seasonNumber && episode.episodeNumber
             ? `S${String(episode.seasonNumber).padStart(2, '0')}E${String(episode.episodeNumber).padStart(2, '0')}`
             : 'S??E??';
 
         const localTime = formatLocalTime(episode.startTime);
 
-        return `
+        // Check for gap before this episode (except first one)
+        if (i > 0) {
+            const prevEpisode = scheduleData[i - 1];
+            const prevEndTime = getEndTime(prevEpisode);
+            const currentStartTime = getStartTimeMs(episode.startTime);
+            const gapMinutes = (currentStartTime - prevEndTime) / 1000 / 60;
+
+            // If gap is more than 2 minutes, show a break
+            if (gapMinutes > 2) {
+                const rickQuote = getRandomRickQuote();
+                html += `
+                    <div class="schedule-item schedule-break">
+                        <div class="schedule-time">🍿</div>
+                        <div class="schedule-details">
+                            <div class="schedule-title">${rickQuote.title}</div>
+                            <div class="schedule-meta">${rickQuote.desc} • ~${Math.round(gapMinutes)} min</div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        html += `
             <div class="schedule-item">
                 <div class="schedule-time">${localTime}</div>
                 <div class="schedule-details">
@@ -138,7 +181,26 @@ function displaySchedule(scheduleData) {
                 </div>
             </div>
         `;
-    }).join('');
+    }
+
+    scheduleList.innerHTML = html;
+}
+
+// Helper to get start time in milliseconds
+function getStartTimeMs(timeValue) {
+    if (typeof timeValue === 'number') return timeValue;
+    let str = timeValue;
+    if (!str.endsWith('Z') && !str.includes('+') && !str.includes('-', 10)) {
+        str = str + 'Z';
+    }
+    return new Date(str).getTime();
+}
+
+// Helper to get end time of an episode in milliseconds
+function getEndTime(episode) {
+    const startMs = getStartTimeMs(episode.startTime);
+    const durationMs = episode.duration * 60 * 1000; // duration is in minutes
+    return startMs + durationMs;
 }
 
 // Filter schedule by search
