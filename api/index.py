@@ -192,6 +192,104 @@ def get_static_file(filename):
     except:
         return None
 
+# Rick-style break quotes for EPG
+import random
+RICK_BREAK_QUOTES = [
+    ("Wubba Lubba Dub Dub!", "Time to get schwifty with some snacks, Morty!"),
+    ("Get Some Szechuan Sauce", "I'm not driven by avenging my dead family, I'm driven by finding that sauce!"),
+    ("Hit The Bathroom, Morty", "Don't be gross, Morty. Just go. I'll wait here."),
+    ("Snack Break, B*tch!", "I turned myself into a snack, Morty! I'm Snack Riiiick!"),
+    ("Commercial Break", "Nobody exists on purpose. Nobody belongs anywhere. Go get some food."),
+    ("Interdimensional Snack Run", "In another dimension, you already have snacks. Think about that."),
+    ("Time For Meeseeks", "Look at me! I'm Mr. Meeseeks! Get some food before I cease to exist!"),
+    ("Portal To The Kitchen", "20 minute adventure, Morty. In and out. Quick snack run."),
+    ("Existence Is Pain", "But snacks make it bearable. Go get some, you little turd."),
+    ("Pickle Rick Break", "I'm Pickle Riiiick! Now go eat something that isn't me!")
+]
+
+def generate_epg_xml():
+    """Generate XMLTV format EPG with Rick-style breaks"""
+    from xml.etree.ElementTree import Element, SubElement, tostring
+    from xml.dom import minidom
+    from datetime import timedelta
+    
+    tv = Element('tv')
+    tv.set('generator-info-name', 'Rick and Morty EPG')
+    
+    # Add channel
+    channel = SubElement(tv, 'channel')
+    channel.set('id', 'rick-and-morty-247')
+    display_name = SubElement(channel, 'display-name')
+    display_name.text = 'Rick and Morty 24/7'
+    
+    prev_end_time = None
+    
+    for i, episode in enumerate(schedule_data['schedule']):
+        start_ms = episode.get('startTime', 0)
+        duration_sec = episode.get('duration', 0)
+        start_dt = datetime.fromtimestamp(start_ms / 1000)
+        end_dt = start_dt + timedelta(seconds=duration_sec)
+        
+        # Check for gap and add break
+        if prev_end_time:
+            gap_seconds = (start_dt - prev_end_time).total_seconds()
+            if gap_seconds > 120:  # More than 2 minutes gap
+                # Add Rick break
+                quote = random.choice(RICK_BREAK_QUOTES)
+                break_prog = SubElement(tv, 'programme')
+                break_prog.set('channel', 'rick-and-morty-247')
+                break_prog.set('start', prev_end_time.strftime('%Y%m%d%H%M%S'))
+                break_prog.set('stop', start_dt.strftime('%Y%m%d%H%M%S'))
+                
+                break_title = SubElement(break_prog, 'title')
+                break_title.set('lang', 'en')
+                break_title.text = quote[0]
+                
+                break_desc = SubElement(break_prog, 'desc')
+                break_desc.set('lang', 'en')
+                break_desc.text = quote[1]
+                
+                break_cat = SubElement(break_prog, 'category')
+                break_cat.set('lang', 'en')
+                break_cat.text = 'Commercial Break'
+        
+        # Add episode
+        programme = SubElement(tv, 'programme')
+        programme.set('channel', 'rick-and-morty-247')
+        programme.set('start', start_dt.strftime('%Y%m%d%H%M%S'))
+        programme.set('stop', end_dt.strftime('%Y%m%d%H%M%S'))
+        
+        title = SubElement(programme, 'title')
+        title.set('lang', 'en')
+        title.text = episode.get('episodeName', 'Unknown')
+        
+        desc_text = EPISODE_DESCRIPTIONS.get(episode.get('episodeName'), "No description available.")
+        desc = SubElement(programme, 'desc')
+        desc.set('lang', 'en')
+        desc.text = desc_text
+        
+        # Episode number
+        season = episode.get('seasonNumber')
+        ep_num = episode.get('episodeNumber')
+        episode_name = episode.get('episodeName', 'Unknown')
+        
+        if (season is None or ep_num is None) and episode_name in EPISODE_LOOKUP:
+            season, ep_num = EPISODE_LOOKUP[episode_name]
+        
+        if season and ep_num:
+            episode_num = SubElement(programme, 'episode-num')
+            episode_num.set('system', 'onscreen')
+            episode_num.text = f'S{season:02d}E{ep_num:02d}'
+        
+        category = SubElement(programme, 'category')
+        category.set('lang', 'en')
+        category.text = 'Animation'
+        
+        prev_end_time = end_dt
+    
+    xml_str = minidom.parseString(tostring(tv)).toprettyxml(indent='  ')
+    return xml_str
+
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed_path = urlparse(self.path)
@@ -300,6 +398,18 @@ class handler(BaseHTTPRequestHandler):
             self.send_header('Access-Control-Allow-Origin', '*')
             self.end_headers()
             self.wfile.write(json.dumps(response).encode())
+            return
+        
+        # EPG XML endpoint
+        if path == '/epg.xml':
+            ensure_data()
+            xml = generate_epg_xml()
+            
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/xml')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+            self.wfile.write(xml.encode())
             return
         
         # Home page
