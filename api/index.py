@@ -1,31 +1,20 @@
 """
 Rick and Morty EPG - Vercel Serverless API
-Self-contained Flask app for Vercel deployment
 """
 
-from flask import Flask, jsonify, render_template, send_from_directory, Response
-from flask_cors import CORS
+from http.server import BaseHTTPRequestHandler
+import json
 import requests
 from bs4 import BeautifulSoup
-import json
-from datetime import datetime, timedelta
+from datetime import datetime
 import os
 import re
-
-# Get the directory paths
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-app = Flask(__name__, 
-            template_folder=os.path.join(BASE_DIR, 'templates'),
-            static_folder=os.path.join(BASE_DIR, 'static'),
-            static_url_path='/static')
-CORS(app, resources={r"/*": {"origins": "*"}})
+from urllib.parse import urlparse, parse_qs
 
 # Global schedule storage
 schedule_data = {
     'schedule': [],
     'last_updated': None,
-    'refresh_interval': 1800
 }
 
 # Episode lookup table
@@ -119,7 +108,6 @@ def fetch_descriptions_from_tvmaze():
         return False
 
 def get_current_episode():
-    """Get currently playing episode"""
     if not schedule_data['schedule']:
         return None
     
@@ -136,7 +124,6 @@ def get_current_episode():
     return None
 
 def get_next_episode():
-    """Get next episode"""
     if not schedule_data['schedule']:
         return None
     
@@ -155,7 +142,6 @@ def get_next_episode():
     return None
 
 def format_episode(episode):
-    """Format episode for display"""
     if not episode:
         return None
     
@@ -183,86 +169,145 @@ def format_episode(episode):
     }
 
 def ensure_data():
-    """Ensure we have data - fetch if needed"""
     if not schedule_data['schedule'] or schedule_data['last_updated'] is None:
         fetch_schedule_from_adult_swim()
         fetch_descriptions_from_tvmaze()
     elif (datetime.now() - schedule_data['last_updated']).total_seconds() > 1800:
         fetch_schedule_from_adult_swim()
 
-# Routes
-@app.route('/')
-def index():
-    ensure_data()
-    return render_template('index.html')
+# Read template file
+def get_html_template():
+    template_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'templates', 'index.html')
+    try:
+        with open(template_path, 'r', encoding='utf-8') as f:
+            return f.read()
+    except:
+        return "<html><body><h1>Rick and Morty EPG</h1><p>Template not found</p></body></html>"
 
-@app.route('/api/current')
-def api_current():
-    ensure_data()
-    current = get_current_episode()
-    next_ep = get_next_episode()
-    
-    return jsonify({
-        'now_playing': format_episode(current),
-        'up_next': format_episode(next_ep),
-        'last_updated': schedule_data['last_updated'].isoformat() if schedule_data['last_updated'] else None
-    })
+def get_static_file(filename):
+    static_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static', filename)
+    try:
+        with open(static_path, 'r', encoding='utf-8') as f:
+            return f.read()
+    except:
+        return None
 
-@app.route('/api/schedule')
-def api_schedule():
-    ensure_data()
-    formatted_schedule = [format_episode(ep) for ep in schedule_data['schedule']]
-    
-    return jsonify({
-        'schedule': formatted_schedule,
-        'total_episodes': len(formatted_schedule),
-        'last_updated': schedule_data['last_updated'].isoformat() if schedule_data['last_updated'] else None
-    })
-
-@app.route('/api/schedule/<int:hours>')
-def api_schedule_hours(hours):
-    ensure_data()
-    current_time = datetime.now().timestamp() * 1000
-    end_time = current_time + (hours * 60 * 60 * 1000)
-    
-    filtered = []
-    for episode in schedule_data['schedule']:
-        start_time = episode.get('startTime', 0)
-        if current_time <= start_time <= end_time:
-            filtered.append(format_episode(episode))
-    
-    return jsonify({
-        'schedule': filtered,
-        'hours': hours,
-        'total_episodes': len(filtered),
-        'last_updated': schedule_data['last_updated'].isoformat() if schedule_data['last_updated'] else None
-    })
-
-@app.route('/api/refresh')
-def api_refresh():
-    success = fetch_schedule_from_adult_swim()
-    return jsonify({
-        'success': success,
-        'last_updated': schedule_data['last_updated'].isoformat() if schedule_data['last_updated'] else None,
-        'total_episodes': len(schedule_data['schedule'])
-    })
-
-@app.route('/api/status')
-def api_status():
-    return jsonify({
-        'status': 'running',
-        'total_episodes': len(schedule_data['schedule']),
-        'last_updated': schedule_data['last_updated'].isoformat() if schedule_data['last_updated'] else None,
-        'refresh_interval': schedule_data['refresh_interval']
-    })
-
-@app.route('/test')
-def test():
-    return jsonify({
-        'status': 'ok',
-        'message': 'API is running on Vercel',
-        'timestamp': datetime.now().isoformat()
-    })
-
-# Handler for Vercel
-handler = app
+class handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        parsed_path = urlparse(self.path)
+        path = parsed_path.path
+        
+        # Serve static files
+        if path.startswith('/static/'):
+            filename = path.replace('/static/', '')
+            content = get_static_file(filename)
+            if content:
+                if filename.endswith('.css'):
+                    content_type = 'text/css'
+                elif filename.endswith('.js'):
+                    content_type = 'application/javascript'
+                else:
+                    content_type = 'text/plain'
+                
+                self.send_response(200)
+                self.send_header('Content-Type', content_type)
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.end_headers()
+                self.wfile.write(content.encode())
+                return
+            else:
+                self.send_response(404)
+                self.end_headers()
+                return
+        
+        # API routes
+        if path == '/api/current':
+            ensure_data()
+            current = get_current_episode()
+            next_ep = get_next_episode()
+            
+            response = {
+                'now_playing': format_episode(current),
+                'up_next': format_episode(next_ep),
+                'last_updated': schedule_data['last_updated'].isoformat() if schedule_data['last_updated'] else None
+            }
+            
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+            self.wfile.write(json.dumps(response).encode())
+            return
+        
+        if path == '/api/schedule' or path.startswith('/api/schedule/'):
+            ensure_data()
+            
+            # Check for hours parameter
+            hours = 24
+            if '/' in path and path != '/api/schedule':
+                try:
+                    hours = int(path.split('/')[-1])
+                except:
+                    hours = 24
+            
+            current_time = datetime.now().timestamp() * 1000
+            end_time = current_time + (hours * 60 * 60 * 1000)
+            
+            filtered = []
+            for episode in schedule_data['schedule']:
+                start_time = episode.get('startTime', 0)
+                if current_time <= start_time <= end_time:
+                    filtered.append(format_episode(episode))
+            
+            response = {
+                'schedule': filtered,
+                'hours': hours,
+                'total_episodes': len(filtered),
+                'last_updated': schedule_data['last_updated'].isoformat() if schedule_data['last_updated'] else None
+            }
+            
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+            self.wfile.write(json.dumps(response).encode())
+            return
+        
+        if path == '/api/refresh':
+            success = fetch_schedule_from_adult_swim()
+            response = {
+                'success': success,
+                'last_updated': schedule_data['last_updated'].isoformat() if schedule_data['last_updated'] else None,
+                'total_episodes': len(schedule_data['schedule'])
+            }
+            
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+            self.wfile.write(json.dumps(response).encode())
+            return
+        
+        if path == '/api/status':
+            response = {
+                'status': 'running',
+                'total_episodes': len(schedule_data['schedule']),
+                'last_updated': schedule_data['last_updated'].isoformat() if schedule_data['last_updated'] else None
+            }
+            
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+            self.wfile.write(json.dumps(response).encode())
+            return
+        
+        # Home page
+        ensure_data()
+        html = get_html_template()
+        
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/html')
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.end_headers()
+        self.wfile.write(html.encode())
