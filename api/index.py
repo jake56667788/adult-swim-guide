@@ -196,7 +196,7 @@ def get_static_file(filename):
 import random
 RICK_BREAK_QUOTES = [
     ("Wubba Lubba Dub Dub!", "Time to get schwifty with some snacks, Morty!"),
-    ("Get Some Szechuan Sauce", "I'm not driven by avenging my dead family, I'm driven by finding that sauce!"),
+    ("Get Some Szechuan Sauce", "I'm driven by finding that sauce, Morty!"),
     ("Hit The Bathroom, Morty", "Don't be gross, Morty. Just go. I'll wait here."),
     ("Snack Break, B*tch!", "I turned myself into a snack, Morty! I'm Snack Riiiick!"),
     ("Commercial Break", "Nobody exists on purpose. Nobody belongs anywhere. Go get some food."),
@@ -204,7 +204,22 @@ RICK_BREAK_QUOTES = [
     ("Time For Meeseeks", "Look at me! I'm Mr. Meeseeks! Get some food before I cease to exist!"),
     ("Portal To The Kitchen", "20 minute adventure, Morty. In and out. Quick snack run."),
     ("Existence Is Pain", "But snacks make it bearable. Go get some, you little turd."),
-    ("Pickle Rick Break", "I'm Pickle Riiiick! Now go eat something that isn't me!")
+    ("Pickle Rick Break", "I'm Pickle Riiiick! Now go eat something that isn't me!"),
+    ("Tiny Rick Says...", "Let me out! Let me out of this commercial break!"),
+    ("Squanch Break", "I squanch my family. Go squanch some food, Morty."),
+    ("Plumbus Time", "Everyone has a Plumbus. Get yours some snacks."),
+    ("Bird Person Says", "It has been a challenging mating season for Bird Person. Eat."),
+    ("Evil Morty's Plan", "The only way out is through... the kitchen."),
+    ("Council Of Ricks", "The council decrees: snack time for all Mortys."),
+    ("Blips And Chitz!", "Roy died getting snacks at age 55. Don't be like Roy."),
+    ("Simple Rick's", "Come home to the taste of shattering the grand illusion."),
+    ("Peace Among Worlds", "This gesture means peace. It also means get snacks."),
+    ("Morty's Mindblowers", "You won't remember this break anyway, Morty."),
+    ("Two Brothers...", "In a van. Getting snacks. And then a meteor hits."),
+    ("Ball Fondlers Break", "The Ball Fondlers approve this snack acquisition."),
+    ("Goodbye Moonmen", "The worlds can be one together. Cosmos without hatred. With snacks."),
+    ("Jessica's Here!", "Just kidding Morty. Go get some food, you thirsty loser."),
+    ("Gazorpazorp Says", "On Gazorpazorp, this is mandatory snack acquisition time.")
 ]
 
 def generate_epg_xml():
