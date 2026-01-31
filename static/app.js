@@ -76,7 +76,7 @@ function formatLocalTime(timeValue) {
 // Rick-style break quotes
 const RICK_BREAK_QUOTES = [
     { title: "Wubba Lubba Dub Dub!", desc: "Time to get schwifty with some snacks" },
-    { title: "Get Some Szechuan Sauce", desc: "I'm not driven by avenging my dead family, I'm driven by finding that sauce" },
+    { title: "Get Some Szechuan Sauce", desc: "I'm driven by finding that sauce, Morty" },
     { title: "Hit The Bathroom, Morty", desc: "Don't be gross, Morty. Just go." },
     { title: "Snack Break, B*tch!", desc: "I turned myself into a snack, Morty!" },
     { title: "Commercial Break", desc: "Nobody exists on purpose. Go get food." },
@@ -84,7 +84,22 @@ const RICK_BREAK_QUOTES = [
     { title: "Time For Meeseeks", desc: "Look at me! I'm Mr. Meeseeks! Get some food!" },
     { title: "Portal To The Kitchen", desc: "20 minute adventure, in and out" },
     { title: "Existence Is Pain", desc: "But snacks make it bearable. Go get some." },
-    { title: "Pickle Rick Break", desc: "I'm Pickle Riiiick! Now go eat something" }
+    { title: "Pickle Rick Break", desc: "I'm Pickle Riiiick! Now go eat something" },
+    { title: "Tiny Rick Says...", desc: "Let me out! Let me out of this commercial!" },
+    { title: "Squanch Break", desc: "I squanch my family. Go squanch some food." },
+    { title: "Plumbus Time", desc: "Everyone has a Plumbus. Get yours some snacks." },
+    { title: "Bird Person Says", desc: "It has been a challenging mating season. Eat." },
+    { title: "Evil Morty's Plan", desc: "The only way out is through... the kitchen" },
+    { title: "Council Of Ricks", desc: "The council decrees: snack time, Mortys" },
+    { title: "Blips And Chitz!", desc: "Roy died getting snacks. Don't be like Roy." },
+    { title: "Simple Rick's", desc: "Come home to the taste of shattering expectations" },
+    { title: "Peace Among Worlds", desc: "This means peace. Also means get snacks." },
+    { title: "Morty's Mindblowers", desc: "You won't remember this break anyway" },
+    { title: "Two Brothers...", desc: "In a van. Getting snacks. It's just two brothers." },
+    { title: "Ball Fondlers Break", desc: "The Ball Fondlers approve this snack message" },
+    { title: "Goodbye Moonmen", desc: "The worlds can be one together. With snacks." },
+    { title: "Jessica's Here!", desc: "Just kidding Morty. Go get some food, loser." },
+    { title: "Gazorpazorp Says", desc: "On Gazorpazorp, this is snack acquisition time" }
 ];
 
 function getRandomRickQuote() {
