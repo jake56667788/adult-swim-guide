@@ -238,6 +238,7 @@ def generate_epg_xml():
     display_name.text = 'Rick and Morty 24/7'
     
     prev_end_time = None
+    quote_index = 0  # Cycle through quotes
     
     for i, episode in enumerate(schedule_data['schedule']):
         start_ms = episode.get('startTime', 0)
@@ -249,8 +250,10 @@ def generate_epg_xml():
         if prev_end_time:
             gap_seconds = (start_dt - prev_end_time).total_seconds()
             if gap_seconds > 120:  # More than 2 minutes gap
-                # Add Rick break
-                quote = random.choice(RICK_BREAK_QUOTES)
+                # Add Rick break - cycle through quotes
+                quote = RICK_BREAK_QUOTES[quote_index % len(RICK_BREAK_QUOTES)]
+                quote_index += 1
+                
                 break_prog = SubElement(tv, 'programme')
                 break_prog.set('channel', 'rick-and-morty-247')
                 break_prog.set('start', prev_end_time.strftime('%Y%m%d%H%M%S'))
