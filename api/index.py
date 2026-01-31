@@ -145,7 +145,7 @@ def format_episode(episode):
     if not episode:
         return None
     
-    start_time = episode.get('startTime', 0)
+    start_time = episode.get('startTime', 0)  # Already in milliseconds
     start_dt = datetime.fromtimestamp(start_time / 1000)
     
     season = episode.get('seasonNumber')
@@ -162,7 +162,7 @@ def format_episode(episode):
         'seasonNumber': season,
         'episodeNumber': ep_num,
         'duration': int(episode.get('duration', 0) / 60),
-        'startTime': start_dt.isoformat(),
+        'startTime': start_time,  # Raw timestamp in ms for JavaScript
         'startTimeFormatted': start_dt.strftime('%I:%M %p'),
         'seriesName': episode.get('seriesName', 'Rick and Morty'),
         'description': description
