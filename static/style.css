@@ -272,6 +272,27 @@ body {
     color: var(--text-tertiary);
 }
 
+/* Snack Break Indicator */
+.schedule-break {
+    background: linear-gradient(135deg, #2d1f0f 0%, #1a1510 100%);
+    border-color: #f5a623;
+    border-style: dashed;
+}
+
+.schedule-break .schedule-time {
+    font-size: 1.5rem;
+    text-align: center;
+}
+
+.schedule-break .schedule-title {
+    color: #f5a623;
+    font-weight: 600;
+}
+
+.schedule-break .schedule-meta {
+    color: var(--text-secondary);
+}
+
 /* Footer */
 .footer {
     margin-top: 40px;
