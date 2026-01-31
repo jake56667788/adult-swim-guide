@@ -52,9 +52,9 @@ async function loadCurrentEpisode() {
     }
 }
 
-// Format time to user's local timezone
-function formatLocalTime(isoString) {
-    const date = new Date(isoString);
+// Format time to user's local timezone (timestamp in milliseconds)
+function formatLocalTime(timestampMs) {
+    const date = new Date(timestampMs);
     return date.toLocaleTimeString('en-US', {
         hour: '2-digit',
         minute: '2-digit',
