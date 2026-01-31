@@ -52,9 +52,20 @@ async function loadCurrentEpisode() {
     }
 }
 
-// Format time to user's local timezone (timestamp in milliseconds)
-function formatLocalTime(timestampMs) {
-    const date = new Date(timestampMs);
+// Format time to user's local timezone
+// Handles both Unix timestamps (ms) and ISO strings (treated as UTC)
+function formatLocalTime(timeValue) {
+    let date;
+    if (typeof timeValue === 'string') {
+        // ISO string from server - append 'Z' to treat as UTC if not present
+        if (!timeValue.endsWith('Z') && !timeValue.includes('+') && !timeValue.includes('-', 10)) {
+            timeValue = timeValue + 'Z';
+        }
+        date = new Date(timeValue);
+    } else {
+        // Unix timestamp in milliseconds
+        date = new Date(timeValue);
+    }
     return date.toLocaleTimeString('en-US', {
         hour: '2-digit',
         minute: '2-digit',
