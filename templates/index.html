@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <!DOCTYPE html>
+    <html lang="en">
+
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Rick and Morty EPG</title>
+        <link rel="stylesheet" href="/static/style.css">
+    </head>
+
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="header-content">
+                <h1>Rick and Morty EPG</h1>
+                <p class="subtitle">Adult Swim 24/7 Marathon Stream</p>
+            </div>
+            <div class="status-bar">
+                <span id="last-updated">Loading...</span>
+                <button id="refresh-btn" onclick="forceRefresh()">Refresh Data</button>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <!-- Now Playing Section -->
+            <section class="now-playing-section">
+                <div class="card now-playing-card">
+                    <div class="card-header">
+                        <h2>Now Playing</h2>
+                    </div>
+                    <div id="now-playing" class="episode-info">
+                        <div class="loading">Loading...</div>
+                    </div>
+                </div>
+
+                <div class="card up-next-card">
+                    <div class="card-header">
+                        <h2>Up Next</h2>
+                    </div>
+                    <div id="up-next" class="episode-info">
+                        <div class="loading">Loading...</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Schedule Section -->
+            <section class="schedule-section">
+                <div class="schedule-controls">
+                    <h2>Schedule</h2>
+                    <div class="button-group">
+                        <button onclick="loadSchedule(6)" class="schedule-btn active" data-hours="6">6h</button>
+                        <button onclick="loadSchedule(12)" class="schedule-btn" data-hours="12">12h</button>
+                        <button onclick="loadSchedule(24)" class="schedule-btn" data-hours="24">24h</button>
+                    </div>
+                    <div class="search-box">
+                        <input type="text" id="search-input" placeholder="Filter episodes..."
+                            oninput="filterSchedule()">
+                    </div>
+                </div>
+
+                <div id="schedule-list" class="schedule-list">
+                    <div class="loading">Loading schedule...</div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="footer">
+            <p>Data provided by <a href="https://www.adultswim.com/streams/rick-and-morty" target="_blank">Adult
+                    Swim</a></p>
+            <p>EPG updates automatically every 30 minutes</p>
+        </footer>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+
+</html>
