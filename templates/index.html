@@ -2,35 +2,60 @@
 <html lang="en">
 
 <head>
-    <!DOCTYPE html>
-    <html lang="en">
-
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Rick and Morty EPG</title>
-        <link rel="stylesheet" href="/static/style.css">
-    </head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adult Swim EPG</title>
+    <meta name="description" content="Electronic Program Guide for Adult Swim 24/7 marathon streams. View schedules for Rick and Morty, Robot Chicken, Eric Andre, and more.">
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
 
 <body>
     <div class="container">
         <header class="header">
             <div class="header-content">
-                <h1>Rick and Morty EPG</h1>
-                <p class="subtitle">Adult Swim 24/7 Marathon Stream</p>
+                <h1>[as] EPG</h1>
+                <p class="subtitle">Adult Swim 24/7 Marathon Streams</p>
             </div>
-            <div class="status-bar">
-                <span id="last-updated">Loading...</span>
-                <button id="refresh-btn" onclick="forceRefresh()">Refresh Data</button>
+            <div class="header-controls">
+                <div class="show-selector-wrap">
+                    <select id="show-selector" onchange="switchShow(this.value)">
+                        <option value="rick-and-morty">Rick and Morty</option>
+                        <option value="aqua-teen-hunger-force">Aqua Teen Hunger Force</option>
+                        <option value="the-venture-bros">The Venture Bros</option>
+                        <option value="off-the-air-smalls">Off the Air</option>
+                        <option value="metalocalypse">Metalocalypse</option>
+                        <option value="primal">Primal</option>
+                        <option value="robot-chicken">Robot Chicken</option>
+                        <option value="samurai-jack">Samurai Jack</option>
+                        <option value="the-eric-andre-show">The Eric Andre Show</option>
+                        <option value="channel-5">Channel 5</option>
+                        <option value="infomercials">Infomercials</option>
+                        <option value="black-jesus">Black Jesus</option>
+                        <option value="your-pretty-face-is-going-to-hell">Your Pretty Face Is Going to Hell</option>
+                    </select>
+                </div>
+                <div class="status-bar">
+                    <span id="last-updated">Loading...</span>
+                    <button id="refresh-btn" onclick="forceRefresh()">🔄 Refresh</button>
+                </div>
             </div>
         </header>
 
         <main class="main-content">
+            <!-- Show Poster -->
+            <div id="show-poster-wrap" class="show-poster-wrap" style="display:none;">
+                <img id="show-poster" src="" alt="Show Poster" class="show-poster">
+            </div>
+
             <!-- Now Playing Section -->
             <section class="now-playing-section">
                 <div class="card now-playing-card">
                     <div class="card-header">
                         <h2>Now Playing</h2>
+                        <span id="show-name-badge" class="show-badge">Rick and Morty</span>
                     </div>
                     <div id="now-playing" class="episode-info">
                         <div class="loading">Loading...</div>
@@ -66,11 +91,36 @@
                     <div class="loading">Loading schedule...</div>
                 </div>
             </section>
+
+            <!-- EPG URLs Section -->
+            <section class="epg-urls-section">
+                <div class="card epg-urls-card">
+                    <div class="card-header">
+                        <h2>📡 EPG URLs for Plex / Jellyfin / Emby</h2>
+                    </div>
+                    <div class="epg-urls-content">
+                        <div class="epg-url-item">
+                            <label>Combined EPG (All Channels):</label>
+                            <div class="url-copy-row">
+                                <input type="text" id="epg-url-combined" readonly>
+                                <button onclick="copyUrl('epg-url-combined')" class="copy-btn">📋 Copy</button>
+                            </div>
+                        </div>
+                        <div class="epg-url-item">
+                            <label>Current Show EPG:</label>
+                            <div class="url-copy-row">
+                                <input type="text" id="epg-url-single" readonly>
+                                <button onclick="copyUrl('epg-url-single')" class="copy-btn">📋 Copy</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
         </main>
 
         <footer class="footer">
-            <p>Data provided by <a href="https://www.adultswim.com/streams/rick-and-morty" target="_blank">Adult
-                    Swim</a></p>
+            <p>Data provided by <a href="https://www.adultswim.com" target="_blank">Adult Swim</a> &
+                <a href="https://www.tvmaze.com" target="_blank">TVMaze</a></p>
             <p>EPG updates automatically every 30 minutes</p>
         </footer>
     </div>
