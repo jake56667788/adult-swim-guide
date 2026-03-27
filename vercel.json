@@ -5,6 +5,10 @@
       "destination": "/api"
     },
     {
+      "source": "/epg/:slug.xml",
+      "destination": "/api"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api"
     },
