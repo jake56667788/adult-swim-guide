@@ -1,131 +1,98 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Adult Swim EPG</title>
-    <meta name="description" content="Electronic Program Guide for Adult Swim 24/7 marathon streams. View schedules for Rick and Morty, Robot Chicken, Eric Andre, and more.">
+    <title>[as] EPG</title>
+    <meta name="description" content="Schedule guide for Adult Swim 24/7 streams">
     <link rel="stylesheet" href="/static/style.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 </head>
-
 <body>
-    <div class="container">
-        <header class="header">
-            <div class="header-content">
-                <h1>[as] EPG</h1>
-                <p class="subtitle">Adult Swim 24/7 Marathon Streams</p>
+
+<div id="app">
+    <nav>
+        <div class="nav-left">
+            <span class="logo">[as]</span>
+            <span class="logo-text">schedule</span>
+        </div>
+        <div class="nav-right">
+            <select id="show-selector" onchange="switchShow(this.value)">
+                <option value="rick-and-morty">Rick and Morty</option>
+                <option value="aqua-teen-hunger-force">Aqua Teen Hunger Force</option>
+                <option value="the-venture-bros">The Venture Bros</option>
+                <option value="off-the-air-smalls">Off the Air</option>
+                <option value="metalocalypse">Metalocalypse</option>
+                <option value="primal">Primal</option>
+                <option value="robot-chicken">Robot Chicken</option>
+                <option value="samurai-jack">Samurai Jack</option>
+                <option value="the-eric-andre-show">The Eric Andre Show</option>
+                <option value="channel-5">Channel 5</option>
+                <option value="infomercials">Infomercials</option>
+                <option value="black-jesus">Black Jesus</option>
+                <option value="your-pretty-face-is-going-to-hell">Your Pretty Face Is Going to Hell</option>
+            </select>
+            <button id="refresh-btn" onclick="forceRefresh()">refresh</button>
+        </div>
+    </nav>
+
+    <div class="now-bar">
+        <div class="now-col">
+            <div class="now-label">on now</div>
+            <div id="now-playing" class="now-content">
+                <span class="dim">loading...</span>
             </div>
-            <div class="header-controls">
-                <div class="show-selector-wrap">
-                    <select id="show-selector" onchange="switchShow(this.value)">
-                        <option value="rick-and-morty">Rick and Morty</option>
-                        <option value="aqua-teen-hunger-force">Aqua Teen Hunger Force</option>
-                        <option value="the-venture-bros">The Venture Bros</option>
-                        <option value="off-the-air-smalls">Off the Air</option>
-                        <option value="metalocalypse">Metalocalypse</option>
-                        <option value="primal">Primal</option>
-                        <option value="robot-chicken">Robot Chicken</option>
-                        <option value="samurai-jack">Samurai Jack</option>
-                        <option value="the-eric-andre-show">The Eric Andre Show</option>
-                        <option value="channel-5">Channel 5</option>
-                        <option value="infomercials">Infomercials</option>
-                        <option value="black-jesus">Black Jesus</option>
-                        <option value="your-pretty-face-is-going-to-hell">Your Pretty Face Is Going to Hell</option>
-                    </select>
-                </div>
-                <div class="status-bar">
-                    <span id="last-updated">Loading...</span>
-                    <button id="refresh-btn" onclick="forceRefresh()">🔄 Refresh</button>
-                </div>
+        </div>
+        <div class="now-col next-col">
+            <div class="now-label">up next</div>
+            <div id="up-next" class="now-content">
+                <span class="dim">loading...</span>
             </div>
-        </header>
-
-        <main class="main-content">
-            <!-- Show Poster -->
-            <div id="show-poster-wrap" class="show-poster-wrap" style="display:none;">
-                <img id="show-poster" src="" alt="Show Poster" class="show-poster">
-            </div>
-
-            <!-- Now Playing Section -->
-            <section class="now-playing-section">
-                <div class="card now-playing-card">
-                    <div class="card-header">
-                        <h2>Now Playing</h2>
-                        <span id="show-name-badge" class="show-badge">Rick and Morty</span>
-                    </div>
-                    <div id="now-playing" class="episode-info">
-                        <div class="loading">Loading...</div>
-                    </div>
-                </div>
-
-                <div class="card up-next-card">
-                    <div class="card-header">
-                        <h2>Up Next</h2>
-                    </div>
-                    <div id="up-next" class="episode-info">
-                        <div class="loading">Loading...</div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Schedule Section -->
-            <section class="schedule-section">
-                <div class="schedule-controls">
-                    <h2>Schedule</h2>
-                    <div class="button-group">
-                        <button onclick="loadSchedule(6)" class="schedule-btn active" data-hours="6">6h</button>
-                        <button onclick="loadSchedule(12)" class="schedule-btn" data-hours="12">12h</button>
-                        <button onclick="loadSchedule(24)" class="schedule-btn" data-hours="24">24h</button>
-                    </div>
-                    <div class="search-box">
-                        <input type="text" id="search-input" placeholder="Filter episodes..."
-                            oninput="filterSchedule()">
-                    </div>
-                </div>
-
-                <div id="schedule-list" class="schedule-list">
-                    <div class="loading">Loading schedule...</div>
-                </div>
-            </section>
-
-            <!-- EPG URLs Section -->
-            <section class="epg-urls-section">
-                <div class="card epg-urls-card">
-                    <div class="card-header">
-                        <h2>📡 EPG URLs for Plex / Jellyfin / Emby</h2>
-                    </div>
-                    <div class="epg-urls-content">
-                        <div class="epg-url-item">
-                            <label>Combined EPG (All Channels):</label>
-                            <div class="url-copy-row">
-                                <input type="text" id="epg-url-combined" readonly>
-                                <button onclick="copyUrl('epg-url-combined')" class="copy-btn">📋 Copy</button>
-                            </div>
-                        </div>
-                        <div class="epg-url-item">
-                            <label>Current Show EPG:</label>
-                            <div class="url-copy-row">
-                                <input type="text" id="epg-url-single" readonly>
-                                <button onclick="copyUrl('epg-url-single')" class="copy-btn">📋 Copy</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-        </main>
-
-        <footer class="footer">
-            <p>Data provided by <a href="https://www.adultswim.com" target="_blank">Adult Swim</a> &
-                <a href="https://www.tvmaze.com" target="_blank">TVMaze</a></p>
-            <p>EPG updates automatically every 30 minutes</p>
-        </footer>
+        </div>
+        <div class="poster-col" id="poster-col" style="display:none">
+            <img id="show-poster" src="" alt="">
+        </div>
     </div>
 
-    <script src="/static/app.js"></script>
-</body>
+    <div class="controls">
+        <div class="range-btns">
+            <button onclick="loadSchedule(6)" class="rbtn active" data-hours="6">6hr</button>
+            <button onclick="loadSchedule(12)" class="rbtn" data-hours="12">12hr</button>
+            <button onclick="loadSchedule(24)" class="rbtn" data-hours="24">24hr</button>
+        </div>
+        <input type="text" id="search-input" placeholder="search episodes" oninput="filterSchedule()">
+    </div>
 
+    <div id="schedule-list" class="schedule">
+        <div class="dim" style="padding:40px 0;text-align:center">loading schedule...</div>
+    </div>
+
+    <details class="epg-section">
+        <summary>epg urls (for plex / jellyfin)</summary>
+        <div class="epg-urls">
+            <div class="epg-row">
+                <label>all channels</label>
+                <div class="url-row">
+                    <input type="text" id="epg-url-combined" readonly>
+                    <button onclick="copyUrl('epg-url-combined')">copy</button>
+                </div>
+            </div>
+            <div class="epg-row">
+                <label>this channel only</label>
+                <div class="url-row">
+                    <input type="text" id="epg-url-single" readonly>
+                    <button onclick="copyUrl('epg-url-single')">copy</button>
+                </div>
+            </div>
+        </div>
+    </details>
+
+    <footer>
+        <span id="last-updated"></span>
+        <span>data from <a href="https://www.adultswim.com" target="_blank">adultswim.com</a></span>
+    </footer>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
 </html>
