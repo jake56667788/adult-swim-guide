@@ -445,12 +445,10 @@ def generate_epg_xml(slugs=None):
             desc.set('lang', 'en')
             desc.text = desc_text
 
-            # Programme poster icon — episode image first, fall back to show poster
-            ep_img = imgs.get(episode_name, '')
-            img_url = ep_img or poster
-            if img_url:
+            # Programme poster — use show poster for all episodes
+            if poster:
                 icon = SubElement(programme, 'icon')
-                icon.set('src', img_url)
+                icon.set('src', poster)
 
             # Episode number
             season = episode.get('seasonNumber')
