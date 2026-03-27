@@ -213,10 +213,10 @@ def fetch_tvmaze_data(slug):
                 summary = re.sub('<[^<]+?>', '', summary)
             descs[name] = summary or 'No description available.'
 
-            # Episode image — prefer original (full poster) over medium (thumbnail)
+            # Episode image — use medium (landscape, fits Plex guide without cropping)
             ep_image = episode.get('image', {})
             if ep_image:
-                imgs[name] = ep_image.get('original') or ep_image.get('medium', '')
+                imgs[name] = ep_image.get('medium') or ep_image.get('original', '')
 
             # Season/Episode lookup
             season = episode.get('season')
