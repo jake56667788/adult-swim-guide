@@ -1,188 +1,494 @@
 """
-Rick and Morty EPG - Vercel Serverless API
+Adult Swim EPG - Multi-Show Vercel Serverless API
+Supports 13 Adult Swim 24/7 marathon streams with Plex-compatible XMLTV output.
 """
 
 from http.server import BaseHTTPRequestHandler
 import json
 import requests
 from bs4 import BeautifulSoup
-from datetime import datetime
+from datetime import datetime, timedelta
 import os
 import re
+import random
 from urllib.parse import urlparse, parse_qs
+from xml.etree.ElementTree import Element, SubElement, tostring
+from xml.dom import minidom
 
-# Global schedule storage
-schedule_data = {
-    'schedule': [],
-    'last_updated': None,
+# ─── Show Configuration ──────────────────────────────────────────────────────
+
+SHOWS = {
+    "rick-and-morty": {
+        "name": "Rick and Morty",
+        "slug": "rick-and-morty",
+        "channel_id": "rick-and-morty-247",
+        "tvmaze_id": 216,
+        "category": "Animation",
+    },
+    "aqua-teen-hunger-force": {
+        "name": "Aqua Teen Hunger Force",
+        "slug": "aqua-teen-hunger-force",
+        "channel_id": "aqua-teen-247",
+        "tvmaze_id": 382,
+        "category": "Animation",
+    },
+    "the-venture-bros": {
+        "name": "The Venture Bros",
+        "slug": "the-venture-bros",
+        "channel_id": "venture-bros-247",
+        "tvmaze_id": 304,
+        "category": "Animation",
+    },
+    "off-the-air-smalls": {
+        "name": "Off the Air",
+        "slug": "off-the-air-smalls",
+        "channel_id": "off-the-air-247",
+        "tvmaze_id": 3971,
+        "category": "Variety",
+    },
+    "metalocalypse": {
+        "name": "Metalocalypse",
+        "slug": "metalocalypse",
+        "channel_id": "metalocalypse-247",
+        "tvmaze_id": 928,
+        "category": "Animation",
+    },
+    "primal": {
+        "name": "Primal",
+        "slug": "primal",
+        "channel_id": "primal-247",
+        "tvmaze_id": 42184,
+        "category": "Animation",
+    },
+    "robot-chicken": {
+        "name": "Robot Chicken",
+        "slug": "robot-chicken",
+        "channel_id": "robot-chicken-247",
+        "tvmaze_id": 686,
+        "category": "Animation",
+    },
+    "samurai-jack": {
+        "name": "Samurai Jack",
+        "slug": "samurai-jack",
+        "channel_id": "samurai-jack-247",
+        "tvmaze_id": 1603,
+        "category": "Animation",
+    },
+    "the-eric-andre-show": {
+        "name": "The Eric Andre Show",
+        "slug": "the-eric-andre-show",
+        "channel_id": "eric-andre-247",
+        "tvmaze_id": 3970,
+        "category": "Talk Show",
+    },
+    "channel-5": {
+        "name": "Channel 5",
+        "slug": "channel-5",
+        "channel_id": "channel-5-247",
+        "tvmaze_id": None,
+        "category": "Variety",
+    },
+    "infomercials": {
+        "name": "Infomercials",
+        "slug": "infomercials",
+        "channel_id": "infomercials-247",
+        "tvmaze_id": 26853,
+        "category": "Comedy",
+    },
+    "black-jesus": {
+        "name": "Black Jesus",
+        "slug": "black-jesus",
+        "channel_id": "black-jesus-247",
+        "tvmaze_id": 3155,
+        "category": "Comedy",
+    },
+    "your-pretty-face-is-going-to-hell": {
+        "name": "Your Pretty Face Is Going to Hell",
+        "slug": "your-pretty-face-is-going-to-hell",
+        "channel_id": "pretty-face-247",
+        "tvmaze_id": 2446,
+        "category": "Comedy",
+    },
 }
 
-# Episode lookup table
-EPISODE_LOOKUP = {
-    "Pilot": (1, 1), "Lawnmower Dog": (1, 2), "Anatomy Park": (1, 3),
-    "M. Night Shaym-Aliens!": (1, 4), "Meeseeks and Destroy": (1, 5),
-    "Rick Potion #9": (1, 6), "Raising Gazorpazorp": (1, 7),
-    "Rixty Minutes": (1, 8), "Something Ricked This Way Comes": (1, 9),
-    "Close Rick-Counters of the Rick Kind": (1, 10), "Ricksy Business": (1, 11),
-    "A Rickle in Time": (2, 1), "Mortynight Run": (2, 2),
-    "Auto Erotic Assimilation": (2, 3), "Total Rickall": (2, 4),
-    "Get Schwifty": (2, 5), "The Ricks Must Be Crazy": (2, 6),
-    "Big Trouble in Little Sanchez": (2, 7), "Interdimensional Cable 2: Tempting Fate": (2, 8),
-    "Look Who's Purging Now": (2, 9), "The Wedding Squanchers": (2, 10),
-    "The Rickshank Rickdemption": (3, 1), "Rickmancing the Stone": (3, 2),
-    "Pickle Rick": (3, 3), "Vindicators 3: The Return of Worldender": (3, 4),
-    "The Whirly Dirly Conspiracy": (3, 5), "Rest and Ricklaxation": (3, 6),
-    "The Ricklantis Mixup": (3, 7), "Morty's Mind Blowers": (3, 8),
-    "The ABC's of Beth": (3, 9), "The Rickchurian Mortydate": (3, 10),
-    "Edge of Tomorty: Rick Die Rickpeat": (4, 1), "The Old Man and the Seat": (4, 2),
-    "One Crew Over the Crewcoo's Morty": (4, 3), "Claw and Hoarder: Special Ricktim's Morty": (4, 4),
-    "Rattlestar Ricklactica": (4, 5), "Never Ricking Morty": (4, 6),
-    "Promortyus": (4, 7), "The Vat of Acid Episode": (4, 8),
-    "Childrick of Mort": (4, 9), "Star Mort Rickturn of the Jerri": (4, 10),
-    "Mort Dinner Rick Andre": (5, 1), "Mortyplicity": (5, 2),
-    "A Rickconvenient Mort": (5, 3), "Rickdependence Spray": (5, 4),
-    "Amortycan Grickfitti": (5, 5), "Rick & Morty's Thanksploitation Spectacular": (5, 6),
-    "Gotron Jerrysis Rickvangelion": (5, 7), "Rickternal Friendshine of the Spotless Mort": (5, 8),
-    "Forgetting Sarick Mortshall": (5, 9), "Rickmurai Jack": (5, 10)
-}
+# ─── Global Storage ───────────────────────────────────────────────────────────
 
-EPISODE_DESCRIPTIONS = {}
+# Per-show schedule: { slug: { 'schedule': [...], 'last_updated': datetime } }
+schedule_data = {}
 
-def fetch_schedule_from_adult_swim():
-    """Fetch schedule from Adult Swim"""
-    url = "https://www.adultswim.com/streams/rick-and-morty"
-    
+# Per-show episode descriptions: { slug: { episode_name: description } }
+episode_descriptions = {}
+
+# Per-show episode images: { slug: { episode_name: image_url } }
+episode_images = {}
+
+# Show poster URLs from TVMaze: { slug: poster_url }
+show_posters = {}
+
+# Show season/episode lookup from TVMaze: { slug: { episode_name: (season, ep) } }
+episode_lookups = {}
+
+# ─── Data Fetching ────────────────────────────────────────────────────────────
+
+def fetch_schedule_from_adult_swim(slug):
+    """Fetch schedule for a given show from Adult Swim streams."""
+    url = f"https://www.adultswim.com/streams/{slug}"
+
     try:
         response = requests.get(url, headers={
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-        }, timeout=10)
+        }, timeout=15)
         response.raise_for_status()
-        
+
         soup = BeautifulSoup(response.text, 'html.parser')
         script_tag = soup.find('script', {'id': '__NEXT_DATA__'})
-        
+
         if not script_tag:
+            print(f"[{slug}] No __NEXT_DATA__ script tag found")
             return False
-        
+
         data = json.loads(script_tag.string)
         redux_state = data.get('props', {}).get('__REDUX_STATE__', {})
         marathon_data = redux_state.get('marathon', {})
-        
+
         if marathon_data:
             for key in marathon_data.keys():
                 schedule = marathon_data[key]
                 if schedule and isinstance(schedule, list) and len(schedule) > 0:
-                    schedule_data['schedule'] = schedule
-                    schedule_data['last_updated'] = datetime.now()
+                    if slug not in schedule_data:
+                        schedule_data[slug] = {'schedule': [], 'last_updated': None}
+                    schedule_data[slug]['schedule'] = schedule
+                    schedule_data[slug]['last_updated'] = datetime.now()
+                    print(f"[{slug}] Fetched {len(schedule)} episodes")
                     return True
-        
-        return False
-        
-    except Exception as e:
-        print(f"Error fetching schedule: {e}")
+
+        print(f"[{slug}] No marathon data found")
         return False
 
-def fetch_descriptions_from_tvmaze():
-    """Fetch episode descriptions from TVMaze API"""
+    except Exception as e:
+        print(f"[{slug}] Error fetching schedule: {e}")
+        return False
+
+
+def fetch_tvmaze_data(slug):
+    """Fetch episode descriptions, images, and show poster from TVMaze."""
+    show_config = SHOWS.get(slug)
+    if not show_config or not show_config.get('tvmaze_id'):
+        return False
+
+    tvmaze_id = show_config['tvmaze_id']
+
     try:
-        url = "https://api.tvmaze.com/shows/216/episodes"
-        response = requests.get(url, timeout=10)
-        response.raise_for_status()
-        
-        episodes = response.json()
-        
+        # Fetch show info (for poster)
+        show_url = f"https://api.tvmaze.com/shows/{tvmaze_id}"
+        show_resp = requests.get(show_url, timeout=10)
+        show_resp.raise_for_status()
+        show_info = show_resp.json()
+
+        # Store show poster
+        images = show_info.get('image', {})
+        if images:
+            show_posters[slug] = images.get('original') or images.get('medium', '')
+        else:
+            show_posters[slug] = ''
+
+        # Fetch episodes
+        ep_url = f"https://api.tvmaze.com/shows/{tvmaze_id}/episodes"
+        ep_resp = requests.get(ep_url, timeout=10)
+        ep_resp.raise_for_status()
+        episodes = ep_resp.json()
+
+        descs = {}
+        imgs = {}
+        lookups = {}
+
         for episode in episodes:
             name = episode.get('name')
+            if not name:
+                continue
+
+            # Description
             summary = episode.get('summary', 'No description available.')
-            
             if summary:
                 summary = re.sub('<[^<]+?>', '', summary)
-            
-            if name:
-                EPISODE_DESCRIPTIONS[name] = summary
-        
+            descs[name] = summary or 'No description available.'
+
+            # Episode image
+            ep_image = episode.get('image', {})
+            if ep_image:
+                imgs[name] = ep_image.get('medium') or ep_image.get('original', '')
+
+            # Season/Episode lookup
+            season = episode.get('season')
+            ep_num = episode.get('number')
+            if season and ep_num:
+                lookups[name] = (season, ep_num)
+
+        episode_descriptions[slug] = descs
+        episode_images[slug] = imgs
+        episode_lookups[slug] = lookups
+
+        print(f"[{slug}] Fetched {len(episodes)} episodes from TVMaze (poster: {'yes' if show_posters.get(slug) else 'no'})")
         return True
-        
+
     except Exception as e:
-        print(f"Error fetching descriptions: {e}")
+        print(f"[{slug}] Error fetching TVMaze data: {e}")
         return False
 
-def get_current_episode():
-    if not schedule_data['schedule']:
+
+def ensure_data(slug=None):
+    """Ensure schedule and metadata are loaded for given show(s)."""
+    slugs = [slug] if slug else list(SHOWS.keys())
+
+    for s in slugs:
+        show_schedule = schedule_data.get(s, {})
+        has_schedule = bool(show_schedule.get('schedule'))
+        last_updated = show_schedule.get('last_updated')
+
+        if not has_schedule or last_updated is None:
+            fetch_schedule_from_adult_swim(s)
+            fetch_tvmaze_data(s)
+        elif (datetime.now() - last_updated).total_seconds() > 1800:
+            fetch_schedule_from_adult_swim(s)
+
+
+def ensure_all_data():
+    """Load data for all shows."""
+    for slug in SHOWS:
+        ensure_data(slug)
+
+# ─── Episode Helpers ──────────────────────────────────────────────────────────
+
+def get_current_episode(slug):
+    show_schedule = schedule_data.get(slug, {}).get('schedule', [])
+    if not show_schedule:
         return None
-    
+
     current_time = datetime.now().timestamp() * 1000
-    
-    for episode in schedule_data['schedule']:
+
+    for episode in show_schedule:
         start_time = episode.get('startTime', 0)
         duration = episode.get('duration', 0) * 1000
         end_time = start_time + duration
-        
+
         if start_time <= current_time < end_time:
             return episode
-    
+
     return None
 
-def get_next_episode():
-    if not schedule_data['schedule']:
+
+def get_next_episode(slug):
+    show_schedule = schedule_data.get(slug, {}).get('schedule', [])
+    if not show_schedule:
         return None
-    
+
     current_time = datetime.now().timestamp() * 1000
-    
-    for i, episode in enumerate(schedule_data['schedule']):
+
+    for i, episode in enumerate(show_schedule):
         start_time = episode.get('startTime', 0)
         duration = episode.get('duration', 0) * 1000
         end_time = start_time + duration
-        
+
         if start_time <= current_time < end_time:
-            if i + 1 < len(schedule_data['schedule']):
-                return schedule_data['schedule'][i + 1]
+            if i + 1 < len(show_schedule):
+                return show_schedule[i + 1]
             break
-    
+
     return None
 
-def format_episode(episode):
+
+def format_episode(episode, slug):
     if not episode:
         return None
-    
-    start_time = episode.get('startTime', 0)  # Already in milliseconds
+
+    start_time = episode.get('startTime', 0)
     start_dt = datetime.fromtimestamp(start_time / 1000)
-    
+
     season = episode.get('seasonNumber')
     ep_num = episode.get('episodeNumber')
     episode_name = episode.get('episodeName', 'Unknown')
-    
-    if (season is None or ep_num is None) and episode_name in EPISODE_LOOKUP:
-        season, ep_num = EPISODE_LOOKUP[episode_name]
-        
-    description = EPISODE_DESCRIPTIONS.get(episode_name, "No description available.")
-    
+
+    # Look up season/episode from TVMaze data if missing
+    lookups = episode_lookups.get(slug, {})
+    if (season is None or ep_num is None) and episode_name in lookups:
+        season, ep_num = lookups[episode_name]
+
+    descs = episode_descriptions.get(slug, {})
+    description = descs.get(episode_name, 'No description available.')
+
+    show_config = SHOWS.get(slug, {})
+
     return {
         'episodeName': episode_name,
         'seasonNumber': season,
         'episodeNumber': ep_num,
         'duration': int(episode.get('duration', 0) / 60),
-        'startTime': start_time,  # Raw timestamp in ms for JavaScript
+        'startTime': start_time,
         'startTimeFormatted': start_dt.strftime('%I:%M %p'),
-        'seriesName': episode.get('seriesName', 'Rick and Morty'),
-        'description': description
+        'seriesName': show_config.get('name', episode.get('seriesName', 'Unknown')),
+        'description': description,
+        'slug': slug,
     }
 
-def ensure_data():
-    if not schedule_data['schedule'] or schedule_data['last_updated'] is None:
-        fetch_schedule_from_adult_swim()
-        fetch_descriptions_from_tvmaze()
-    elif (datetime.now() - schedule_data['last_updated']).total_seconds() > 1800:
-        fetch_schedule_from_adult_swim()
+# ─── Break Quotes (Adult Swim generic) ────────────────────────────────────────
 
-# Read template file
+BREAK_QUOTES = [
+    ("Commercial Break", "We'll be right back after these messages from our sponsors."),
+    ("Bump Time", "Adult Swim. [as]"),
+    ("[as] Break", "All kids out of the pool. Adults only."),
+    ("Snack Run", "Go grab some snacks. We'll wait."),
+    ("Station Break", "You're watching Adult Swim. Yes, at this hour."),
+    ("Intermission", "Perfect time to contemplate the void. Or get a drink."),
+    ("[as] Moment", "Do something productive. Or don't. We don't judge."),
+    ("Break Time", "This is the part where you look at your phone."),
+    ("Adult Swim Bump", "Hey. We're still here. Are you?"),
+    ("Late Night Pause", "It's late. You should probably go to bed. But you won't."),
+    ("[as] Interlude", "The gap between episodes. Like the gap between meaning and existence."),
+    ("Pool Break", "The pool is closed for maintenance. Be right back."),
+    ("Message From [as]", "Remember: sleep is just death being shy."),
+    ("[as] Says", "You're not watching this alone at 3am... right?"),
+    ("Brief Pause", "We'll be right back. Probably. No promises."),
+]
+
+# ─── XMLTV EPG Generation ────────────────────────────────────────────────────
+
+def generate_epg_xml(slugs=None):
+    """Generate XMLTV format EPG with poster icons for Plex compatibility."""
+    if slugs is None:
+        slugs = list(SHOWS.keys())
+
+    tv = Element('tv')
+    tv.set('generator-info-name', 'Adult Swim EPG')
+    tv.set('generator-info-url', 'https://www.adultswim.com')
+
+    # Add channels
+    for slug in slugs:
+        show = SHOWS.get(slug)
+        if not show:
+            continue
+
+        channel = SubElement(tv, 'channel')
+        channel.set('id', show['channel_id'])
+
+        display_name = SubElement(channel, 'display-name')
+        display_name.text = f"{show['name']} 24/7"
+
+        # Channel icon/poster for Plex
+        poster = show_posters.get(slug, '')
+        if poster:
+            icon = SubElement(channel, 'icon')
+            icon.set('src', poster)
+
+    # Add programmes per channel
+    for slug in slugs:
+        show = SHOWS.get(slug)
+        if not show:
+            continue
+
+        show_schedule = schedule_data.get(slug, {}).get('schedule', [])
+        descs = episode_descriptions.get(slug, {})
+        imgs = episode_images.get(slug, {})
+        lookups = episode_lookups.get(slug, {})
+        poster = show_posters.get(slug, '')
+        quote_index = 0
+        prev_end_time = None
+
+        for i, episode in enumerate(show_schedule):
+            start_ms = episode.get('startTime', 0)
+            duration_sec = episode.get('duration', 0)
+            start_dt = datetime.fromtimestamp(start_ms / 1000)
+            end_dt = start_dt + timedelta(seconds=duration_sec)
+
+            # Check for gap → add break programme
+            if prev_end_time:
+                gap_seconds = (start_dt - prev_end_time).total_seconds()
+                if gap_seconds > 120:
+                    quote = BREAK_QUOTES[quote_index % len(BREAK_QUOTES)]
+                    quote_index += 1
+
+                    break_prog = SubElement(tv, 'programme')
+                    break_prog.set('channel', show['channel_id'])
+                    break_prog.set('start', prev_end_time.strftime('%Y%m%d%H%M%S'))
+                    break_prog.set('stop', start_dt.strftime('%Y%m%d%H%M%S'))
+
+                    break_title = SubElement(break_prog, 'title')
+                    break_title.set('lang', 'en')
+                    break_title.text = quote[0]
+
+                    break_desc = SubElement(break_prog, 'desc')
+                    break_desc.set('lang', 'en')
+                    break_desc.text = quote[1]
+
+                    break_cat = SubElement(break_prog, 'category')
+                    break_cat.set('lang', 'en')
+                    break_cat.text = 'Commercial Break'
+
+            # Add episode programme
+            programme = SubElement(tv, 'programme')
+            programme.set('channel', show['channel_id'])
+            programme.set('start', start_dt.strftime('%Y%m%d%H%M%S'))
+            programme.set('stop', end_dt.strftime('%Y%m%d%H%M%S'))
+
+            episode_name = episode.get('episodeName', 'Unknown')
+
+            title = SubElement(programme, 'title')
+            title.set('lang', 'en')
+            title.text = episode_name
+
+            # Sub-title (show name context)
+            sub_title = SubElement(programme, 'sub-title')
+            sub_title.set('lang', 'en')
+            sub_title.text = show['name']
+
+            desc_text = descs.get(episode_name, 'No description available.')
+            desc = SubElement(programme, 'desc')
+            desc.set('lang', 'en')
+            desc.text = desc_text
+
+            # Programme poster icon — episode image first, fall back to show poster
+            ep_img = imgs.get(episode_name, '')
+            img_url = ep_img or poster
+            if img_url:
+                icon = SubElement(programme, 'icon')
+                icon.set('src', img_url)
+
+            # Episode number
+            season = episode.get('seasonNumber')
+            ep_num = episode.get('episodeNumber')
+
+            if (season is None or ep_num is None) and episode_name in lookups:
+                season, ep_num = lookups[episode_name]
+
+            if season and ep_num:
+                # onscreen format: S01E01
+                episode_num_onscreen = SubElement(programme, 'episode-num')
+                episode_num_onscreen.set('system', 'onscreen')
+                episode_num_onscreen.text = f'S{season:02d}E{ep_num:02d}'
+
+                # xmltv_ns format: 0.0. (zero-indexed)
+                episode_num_xmltv = SubElement(programme, 'episode-num')
+                episode_num_xmltv.set('system', 'xmltv_ns')
+                episode_num_xmltv.text = f'{season - 1}.{ep_num - 1}.'
+
+            category = SubElement(programme, 'category')
+            category.set('lang', 'en')
+            category.text = show['category']
+
+            prev_end_time = end_dt
+
+    xml_str = minidom.parseString(tostring(tv)).toprettyxml(indent='  ')
+    return xml_str
+
+# ─── Static Files & Templates ────────────────────────────────────────────────
+
 def get_html_template():
     template_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'templates', 'index.html')
     try:
         with open(template_path, 'r', encoding='utf-8') as f:
             return f.read()
     except:
-        return "<html><body><h1>Rick and Morty EPG</h1><p>Template not found</p></body></html>"
+        return "<html><body><h1>Adult Swim EPG</h1><p>Template not found</p></body></html>"
+
 
 def get_static_file(filename):
     static_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static', filename)
@@ -192,128 +498,15 @@ def get_static_file(filename):
     except:
         return None
 
-# Rick-style break quotes for EPG
-import random
-RICK_BREAK_QUOTES = [
-    ("Wubba Lubba Dub Dub!", "Time to get schwifty with some snacks, Morty!"),
-    ("Get Some Szechuan Sauce", "I'm driven by finding that sauce, Morty!"),
-    ("Hit The Bathroom, Morty", "Don't be gross, Morty. Just go. I'll wait here."),
-    ("Snack Break, B*tch!", "I turned myself into a snack, Morty! I'm Snack Riiiick!"),
-    ("Commercial Break", "Nobody exists on purpose. Nobody belongs anywhere. Go get some food."),
-    ("Interdimensional Snack Run", "In another dimension, you already have snacks. Think about that."),
-    ("Time For Meeseeks", "Look at me! I'm Mr. Meeseeks! Get some food before I cease to exist!"),
-    ("Portal To The Kitchen", "20 minute adventure, Morty. In and out. Quick snack run."),
-    ("Existence Is Pain", "But snacks make it bearable. Go get some, you little turd."),
-    ("Pickle Rick Break", "I'm Pickle Riiiick! Now go eat something that isn't me!"),
-    ("Tiny Rick Says...", "Let me out! Let me out of this commercial break!"),
-    ("Squanch Break", "I squanch my family. Go squanch some food, Morty."),
-    ("Plumbus Time", "Everyone has a Plumbus. Get yours some snacks."),
-    ("Bird Person Says", "It has been a challenging mating season for Bird Person. Eat."),
-    ("Evil Morty's Plan", "The only way out is through... the kitchen."),
-    ("Council Of Ricks", "The council decrees: snack time for all Mortys."),
-    ("Blips And Chitz!", "Roy died getting snacks at age 55. Don't be like Roy."),
-    ("Simple Rick's", "Come home to the taste of shattering the grand illusion."),
-    ("Peace Among Worlds", "This gesture means peace. It also means get snacks."),
-    ("Morty's Mindblowers", "You won't remember this break anyway, Morty."),
-    ("Two Brothers...", "In a van. Getting snacks. And then a meteor hits."),
-    ("Ball Fondlers Break", "The Ball Fondlers approve this snack acquisition."),
-    ("Goodbye Moonmen", "The worlds can be one together. Cosmos without hatred. With snacks."),
-    ("Jessica's Here!", "Just kidding Morty. Go get some food, you thirsty loser."),
-    ("Gazorpazorp Says", "On Gazorpazorp, this is mandatory snack acquisition time.")
-]
-
-def generate_epg_xml():
-    """Generate XMLTV format EPG with Rick-style breaks"""
-    from xml.etree.ElementTree import Element, SubElement, tostring
-    from xml.dom import minidom
-    from datetime import timedelta
-    
-    tv = Element('tv')
-    tv.set('generator-info-name', 'Rick and Morty EPG')
-    
-    # Add channel
-    channel = SubElement(tv, 'channel')
-    channel.set('id', 'rick-and-morty-247')
-    display_name = SubElement(channel, 'display-name')
-    display_name.text = 'Rick and Morty 24/7'
-    
-    prev_end_time = None
-    quote_index = 0  # Cycle through quotes
-    
-    for i, episode in enumerate(schedule_data['schedule']):
-        start_ms = episode.get('startTime', 0)
-        duration_sec = episode.get('duration', 0)
-        start_dt = datetime.fromtimestamp(start_ms / 1000)
-        end_dt = start_dt + timedelta(seconds=duration_sec)
-        
-        # Check for gap and add break
-        if prev_end_time:
-            gap_seconds = (start_dt - prev_end_time).total_seconds()
-            if gap_seconds > 120:  # More than 2 minutes gap
-                # Add Rick break - cycle through quotes
-                quote = RICK_BREAK_QUOTES[quote_index % len(RICK_BREAK_QUOTES)]
-                quote_index += 1
-                
-                break_prog = SubElement(tv, 'programme')
-                break_prog.set('channel', 'rick-and-morty-247')
-                break_prog.set('start', prev_end_time.strftime('%Y%m%d%H%M%S'))
-                break_prog.set('stop', start_dt.strftime('%Y%m%d%H%M%S'))
-                
-                break_title = SubElement(break_prog, 'title')
-                break_title.set('lang', 'en')
-                break_title.text = quote[0]
-                
-                break_desc = SubElement(break_prog, 'desc')
-                break_desc.set('lang', 'en')
-                break_desc.text = quote[1]
-                
-                break_cat = SubElement(break_prog, 'category')
-                break_cat.set('lang', 'en')
-                break_cat.text = 'Commercial Break'
-        
-        # Add episode
-        programme = SubElement(tv, 'programme')
-        programme.set('channel', 'rick-and-morty-247')
-        programme.set('start', start_dt.strftime('%Y%m%d%H%M%S'))
-        programme.set('stop', end_dt.strftime('%Y%m%d%H%M%S'))
-        
-        title = SubElement(programme, 'title')
-        title.set('lang', 'en')
-        title.text = episode.get('episodeName', 'Unknown')
-        
-        desc_text = EPISODE_DESCRIPTIONS.get(episode.get('episodeName'), "No description available.")
-        desc = SubElement(programme, 'desc')
-        desc.set('lang', 'en')
-        desc.text = desc_text
-        
-        # Episode number
-        season = episode.get('seasonNumber')
-        ep_num = episode.get('episodeNumber')
-        episode_name = episode.get('episodeName', 'Unknown')
-        
-        if (season is None or ep_num is None) and episode_name in EPISODE_LOOKUP:
-            season, ep_num = EPISODE_LOOKUP[episode_name]
-        
-        if season and ep_num:
-            episode_num = SubElement(programme, 'episode-num')
-            episode_num.set('system', 'onscreen')
-            episode_num.text = f'S{season:02d}E{ep_num:02d}'
-        
-        category = SubElement(programme, 'category')
-        category.set('lang', 'en')
-        category.text = 'Animation'
-        
-        prev_end_time = end_dt
-    
-    xml_str = minidom.parseString(tostring(tv)).toprettyxml(indent='  ')
-    return xml_str
+# ─── Request Handler ──────────────────────────────────────────────────────────
 
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed_path = urlparse(self.path)
         path = parsed_path.path
-        
-        # Serve static files
+        params = parse_qs(parsed_path.query)
+
+        # ── Static files ──
         if path.startswith('/static/'):
             filename = path.replace('/static/', '')
             content = get_static_file(filename)
@@ -324,7 +517,7 @@ class handler(BaseHTTPRequestHandler):
                     content_type = 'application/javascript'
                 else:
                     content_type = 'text/plain'
-                
+
                 self.send_response(200)
                 self.send_header('Content-Type', content_type)
                 self.send_header('Access-Control-Allow-Origin', '*')
@@ -335,105 +528,194 @@ class handler(BaseHTTPRequestHandler):
                 self.send_response(404)
                 self.end_headers()
                 return
-        
-        # API routes
-        if path == '/api/current':
-            ensure_data()
-            current = get_current_episode()
-            next_ep = get_next_episode()
-            
+
+        # ── API: List all shows ──
+        if path == '/api/shows':
+            host = self.headers.get('Host', 'localhost')
+            protocol = 'https' if 'vercel' in host or 'localhost' not in host else 'http'
+            base_url = f"{protocol}://{host}"
+
+            shows_list = []
+            for slug, show in SHOWS.items():
+                shows_list.append({
+                    'slug': slug,
+                    'name': show['name'],
+                    'channel_id': show['channel_id'],
+                    'category': show['category'],
+                    'poster': show_posters.get(slug, ''),
+                    'epg_url': f"{base_url}/epg/{slug}.xml",
+                    'stream_url': f"https://www.adultswim.com/streams/{slug}",
+                })
+
             response = {
-                'now_playing': format_episode(current),
-                'up_next': format_episode(next_ep),
-                'last_updated': schedule_data['last_updated'].isoformat() if schedule_data['last_updated'] else None
+                'shows': shows_list,
+                'combined_epg_url': f"{base_url}/epg.xml",
+                'total': len(shows_list),
             }
-            
+
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
             self.send_header('Access-Control-Allow-Origin', '*')
             self.end_headers()
             self.wfile.write(json.dumps(response).encode())
             return
-        
+
+        # ── API: Current episode ──
+        if path == '/api/current':
+            slug = params.get('show', ['rick-and-morty'])[0]
+            if slug not in SHOWS:
+                slug = 'rick-and-morty'
+
+            ensure_data(slug)
+            current = get_current_episode(slug)
+            next_ep = get_next_episode(slug)
+
+            show_last_updated = schedule_data.get(slug, {}).get('last_updated')
+
+            response = {
+                'now_playing': format_episode(current, slug),
+                'up_next': format_episode(next_ep, slug),
+                'show': SHOWS[slug]['name'],
+                'poster': show_posters.get(slug, ''),
+                'last_updated': show_last_updated.isoformat() if show_last_updated else None,
+            }
+
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+            self.wfile.write(json.dumps(response).encode())
+            return
+
+        # ── API: Schedule ──
         if path == '/api/schedule' or path.startswith('/api/schedule/'):
-            ensure_data()
-            
-            # Check for hours parameter
+            slug = params.get('show', ['rick-and-morty'])[0]
+            if slug not in SHOWS:
+                slug = 'rick-and-morty'
+
+            ensure_data(slug)
+
             hours = 24
             if '/' in path and path != '/api/schedule':
                 try:
                     hours = int(path.split('/')[-1])
                 except:
                     hours = 24
-            
+
             current_time = datetime.now().timestamp() * 1000
             end_time = current_time + (hours * 60 * 60 * 1000)
-            
+
+            show_schedule = schedule_data.get(slug, {}).get('schedule', [])
             filtered = []
-            for episode in schedule_data['schedule']:
+            for episode in show_schedule:
                 start_time = episode.get('startTime', 0)
                 if current_time <= start_time <= end_time:
-                    filtered.append(format_episode(episode))
-            
+                    filtered.append(format_episode(episode, slug))
+
+            show_last_updated = schedule_data.get(slug, {}).get('last_updated')
+
             response = {
                 'schedule': filtered,
+                'show': SHOWS[slug]['name'],
                 'hours': hours,
                 'total_episodes': len(filtered),
-                'last_updated': schedule_data['last_updated'].isoformat() if schedule_data['last_updated'] else None
+                'last_updated': show_last_updated.isoformat() if show_last_updated else None,
             }
-            
+
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
             self.send_header('Access-Control-Allow-Origin', '*')
             self.end_headers()
             self.wfile.write(json.dumps(response).encode())
             return
-        
+
+        # ── API: Refresh ──
         if path == '/api/refresh':
-            success = fetch_schedule_from_adult_swim()
+            slug = params.get('show', [None])[0]
+            if slug and slug in SHOWS:
+                success = fetch_schedule_from_adult_swim(slug)
+                fetch_tvmaze_data(slug)
+            else:
+                # Refresh all
+                success = True
+                for s in SHOWS:
+                    if not fetch_schedule_from_adult_swim(s):
+                        success = False
+                    fetch_tvmaze_data(s)
+
             response = {
                 'success': success,
-                'last_updated': schedule_data['last_updated'].isoformat() if schedule_data['last_updated'] else None,
-                'total_episodes': len(schedule_data['schedule'])
+                'total_shows': len(SHOWS),
             }
-            
+
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
             self.send_header('Access-Control-Allow-Origin', '*')
             self.end_headers()
             self.wfile.write(json.dumps(response).encode())
             return
-        
+
+        # ── API: Status ──
         if path == '/api/status':
+            show_statuses = {}
+            for slug, show in SHOWS.items():
+                show_sched = schedule_data.get(slug, {})
+                show_statuses[slug] = {
+                    'name': show['name'],
+                    'episodes_loaded': len(show_sched.get('schedule', [])),
+                    'last_updated': show_sched.get('last_updated', datetime.min).isoformat() if show_sched.get('last_updated') else None,
+                    'has_poster': bool(show_posters.get(slug)),
+                }
+
             response = {
                 'status': 'running',
-                'total_episodes': len(schedule_data['schedule']),
-                'last_updated': schedule_data['last_updated'].isoformat() if schedule_data['last_updated'] else None
+                'shows': show_statuses,
+                'total_shows': len(SHOWS),
             }
-            
+
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
             self.send_header('Access-Control-Allow-Origin', '*')
             self.end_headers()
             self.wfile.write(json.dumps(response).encode())
             return
-        
-        # EPG XML endpoint
+
+        # ── EPG: Combined XML (all channels) ──
         if path == '/epg.xml':
-            ensure_data()
+            ensure_all_data()
             xml = generate_epg_xml()
-            
+
             self.send_response(200)
             self.send_header('Content-Type', 'application/xml')
             self.send_header('Access-Control-Allow-Origin', '*')
             self.end_headers()
             self.wfile.write(xml.encode())
             return
-        
-        # Home page
-        ensure_data()
+
+        # ── EPG: Per-show XML ──
+        epg_match = re.match(r'^/epg/([a-z0-9-]+)\.xml$', path)
+        if epg_match:
+            slug = epg_match.group(1)
+            if slug in SHOWS:
+                ensure_data(slug)
+                xml = generate_epg_xml(slugs=[slug])
+
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/xml')
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.end_headers()
+                self.wfile.write(xml.encode())
+                return
+            else:
+                self.send_response(404)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps({'error': f'Show "{slug}" not found'}).encode())
+                return
+
+        # ── Home page ──
         html = get_html_template()
-        
+
         self.send_response(200)
         self.send_header('Content-Type', 'text/html')
         self.send_header('Access-Control-Allow-Origin', '*')
