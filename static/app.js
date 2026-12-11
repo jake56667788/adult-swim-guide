@@ -1,199 +1,278 @@
-// [as] epg
+// [as] guide
+(() => {
+    'use strict';
 
-let currentShow = 'rick-and-morty';
-let currentHours = 6;
-let fullSchedule = [];
+    const $ = (id) => document.getElementById(id);
 
-function switchShow(slug) {
-    currentShow = slug;
-    updateEpgUrls();
-    loadCurrent();
-    loadSchedule(currentHours);
-}
+    const BREAKS = ['Commercial break', 'Station break', 'Bump', 'Intermission', 'Pool break'];
 
-function updateEpgUrls() {
-    const base = window.location.origin;
-    document.getElementById('epg-url-combined').value = base + '/epg.xml';
-    document.getElementById('epg-url-single').value = base + '/epg/' + currentShow + '.xml';
-}
+    let shows = [];
+    let slug = decodeURIComponent((location.hash || '').slice(1));
+    let hours = 6;
+    let schedule = [];
+    let nowEp = null;
+    let nextEp = null;
+    let reloading = false;
 
-function copyUrl(id) {
-    const el = document.getElementById(id);
-    el.select();
-    navigator.clipboard.writeText(el.value).then(() => {
-        const btn = el.parentElement.querySelector('button');
-        btn.textContent = 'copied';
-        setTimeout(() => { btn.textContent = 'copy'; }, 1200);
-    });
-}
+    // helpers
 
-// time formatting
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
 
-function fmtTime(t) {
-    let d;
-    if (typeof t === 'string') {
-        if (!t.endsWith('Z') && !t.includes('+') && !t.includes('-', 10)) t += 'Z';
-        d = new Date(t);
-    } else {
-        d = new Date(t);
-    }
-    return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase();
-}
+    const fmtTime = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-function fmtEp(s, e) {
-    if (!s || !e) return '';
-    return 's' + String(s).padStart(2, '0') + 'e' + String(e).padStart(2, '0');
-}
+    const fmtDay = (ms) => new Date(ms).toLocaleDateString([], { weekday: 'long' });
 
-// load current + next
+    const code = (s, e) => (s && e ? `S${s} E${e}` : '');
 
-async function loadCurrent() {
-    try {
-        const r = await fetch('/api/current?show=' + currentShow);
-        const d = await r.json();
+    const showName = () => (shows.find((s) => s.slug === slug) || {}).name || '';
 
-        // poster
-        const col = document.getElementById('poster-col');
-        const img = document.getElementById('show-poster');
-        if (d.poster) {
-            img.src = d.poster;
-            col.style.display = 'flex';
-        } else {
-            col.style.display = 'none';
+    // channels
+
+    async function loadShows() {
+        try {
+            const r = await fetch('/api/shows');
+            const d = await r.json();
+            shows = (d.shows || []).map((s) => ({ slug: s.slug, name: s.name }));
+        } catch (e) {
+            shows = [];
         }
-
-        // now playing
-        const np = document.getElementById('now-playing');
-        if (d.now_playing) {
-            const ep = d.now_playing;
-            np.innerHTML = `
-                <div class="now-time">${fmtTime(ep.startTime)}</div>
-                <div class="now-title">${ep.episodeName}</div>
-                <div class="now-meta">${fmtEp(ep.seasonNumber, ep.episodeNumber)}${ep.duration ? ' · ' + ep.duration + 'm' : ''}</div>
-                ${ep.description && ep.description !== 'No description available.' ? '<div class="now-desc">' + ep.description + '</div>' : ''}
-            `;
-        } else {
-            np.innerHTML = '<span class="dim">nothing scheduled</span>';
-        }
-
-        // up next
-        const un = document.getElementById('up-next');
-        if (d.up_next) {
-            const ep = d.up_next;
-            un.innerHTML = `
-                <div class="now-time">${fmtTime(ep.startTime)}</div>
-                <div class="now-title">${ep.episodeName}</div>
-                <div class="now-meta">${fmtEp(ep.seasonNumber, ep.episodeNumber)}${ep.duration ? ' · ' + ep.duration + 'm' : ''}</div>
-            `;
-        } else {
-            un.innerHTML = '<span class="dim">nothing scheduled</span>';
-        }
-
-        // updated
-        if (d.last_updated) {
-            const t = new Date(d.last_updated);
-            document.getElementById('last-updated').textContent = 'updated ' + t.toLocaleTimeString();
-        }
-    } catch (e) {
-        document.getElementById('now-playing').innerHTML = '<span class="dim">failed to load</span>';
-    }
-}
-
-// schedule
-
-const BREAKS = [
-    'commercial break', '[as]', 'station break', 'we\'ll be right back',
-    'all kids out of the pool', 'intermission', 'break',
-];
-
-async function loadSchedule(hours) {
-    currentHours = hours;
-    document.querySelectorAll('.rbtn').forEach(b => {
-        b.classList.toggle('active', b.getAttribute('data-hours') == hours);
-    });
-
-    try {
-        const r = await fetch('/api/schedule/' + hours + '?show=' + currentShow);
-        const d = await r.json();
-        fullSchedule = d.schedule || [];
-        renderSchedule(fullSchedule);
-    } catch (e) {
-        document.getElementById('schedule-list').innerHTML = '<div class="dim" style="padding:40px 0;text-align:center">failed to load</div>';
-    }
-}
-
-function renderSchedule(data) {
-    const el = document.getElementById('schedule-list');
-    if (!data || !data.length) {
-        el.innerHTML = '<div class="dim" style="padding:40px 0;text-align:center">no episodes in range</div>';
-        return;
+        if (!shows.length) shows = [{ slug: 'rick-and-morty', name: 'Rick and Morty' }];
+        if (!shows.some((s) => s.slug === slug)) slug = shows[0].slug;
+        renderChannels();
     }
 
-    let html = '';
-    for (let i = 0; i < data.length; i++) {
-        const ep = data[i];
+    function renderChannels() {
+        $('channel-strip').innerHTML = shows.map((s) => (
+            `<button type="button" role="tab" data-slug="${esc(s.slug)}" aria-selected="${s.slug === slug}">${esc(s.name)}</button>`
+        )).join('');
+        const active = $('channel-strip').querySelector('[aria-selected="true"]');
+        if (active) active.scrollIntoView({ inline: 'center', block: 'nearest' });
+    }
 
-        // gap detection
-        if (i > 0) {
-            const prev = data[i - 1];
-            const prevEnd = getMs(prev.startTime) + prev.duration * 60000;
-            const gap = (getMs(ep.startTime) - prevEnd) / 60000;
-            if (gap > 2) {
-                const label = BREAKS[Math.floor(Math.random() * BREAKS.length)];
-                html += `<div class="sched-item sched-break">
-                    <div class="sched-time">${Math.round(gap)}m</div>
-                    <div class="sched-ep"></div>
-                    <div class="sched-name">${label}</div>
-                </div>`;
+    function selectShow(next) {
+        if (next === slug) return;
+        slug = next;
+        history.replaceState(null, '', '#' + encodeURIComponent(slug));
+        nowEp = nextEp = null;
+        schedule = [];
+        $('onair').innerHTML = '<p class="status">Loading…</p>';
+        $('schedule').innerHTML = '<p class="status">Loading schedule…</p>';
+        renderChannels();
+        updateUrls();
+        loadCurrent();
+        loadSchedule();
+    }
+
+    function updateUrls() {
+        $('epg-all').value = location.origin + '/epg.xml';
+        $('epg-one').value = location.origin + '/epg/' + slug + '.xml';
+        document.title = (showName() ? showName() + ' on ' : '') + '[as] guide';
+    }
+
+    // on now
+
+    async function loadCurrent() {
+        const mine = slug;
+        try {
+            const r = await fetch('/api/current?show=' + encodeURIComponent(mine));
+            const d = await r.json();
+            if (mine !== slug) return;
+            nowEp = d.now_playing || null;
+            nextEp = d.up_next || null;
+            if (d.last_updated) {
+                $('updated').textContent = 'Updated ' + new Date(d.last_updated).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
             }
+            renderOnAir();
+        } catch (e) {
+            if (mine !== slug) return;
+            $('onair').innerHTML = '<p class="status">Couldn’t load this channel. Tap Refresh to try again.</p>';
+        } finally {
+            reloading = false;
+        }
+    }
+
+    function renderOnAir() {
+        const el = $('onair');
+        let html = '';
+
+        if (nowEp) {
+            const facts = [code(nowEp.seasonNumber, nowEp.episodeNumber), nowEp.duration ? nowEp.duration + ' min' : '']
+                .filter(Boolean).map((f) => `<span>${esc(f)}</span>`).join('');
+            const hasDesc = nowEp.description && nowEp.description !== 'No description available.';
+            html += `
+                <div class="tally"><span class="dot" aria-hidden="true"></span><span>On now, started ${esc(fmtTime(nowEp.startTime))}</span></div>
+                <h1 class="title">${esc(nowEp.episodeName)}</h1>
+                <div class="facts">${facts}</div>
+                ${hasDesc ? `<p class="desc">${esc(nowEp.description)}</p>` : ''}
+                <div class="progress">
+                    <div class="bar-track" role="progressbar" aria-label="Episode progress" aria-valuemin="0" aria-valuemax="100" id="pbar">
+                        <div class="fill" id="pfill"></div>
+                    </div>
+                    <div class="left"><span id="pleft"></span><span>Ends ${esc(fmtTime(nowEp.startTime + nowEp.duration * 60000))}</span></div>
+                </div>`;
+        } else {
+            html += '<p class="status">Nothing is scheduled on this channel right now.</p>';
         }
 
-        const epCode = fmtEp(ep.seasonNumber, ep.episodeNumber);
-        html += `<div class="sched-item">
-            <div class="sched-time">${fmtTime(ep.startTime)}</div>
-            <div class="sched-ep">${epCode}</div>
-            <div class="sched-name">${ep.episodeName}</div>
-        </div>`;
+        if (nextEp) {
+            html += `
+                <div class="next">
+                    <h2>Up next</h2>
+                    <div class="next-row"><time>${esc(fmtTime(nextEp.startTime))}</time><strong>${esc(nextEp.episodeName)}</strong></div>
+                </div>`;
+        }
+
+        el.innerHTML = html;
+        tick();
     }
 
-    el.innerHTML = html;
-}
-
-function getMs(t) {
-    if (typeof t === 'number') return t;
-    let s = t;
-    if (!s.endsWith('Z') && !s.includes('+') && !s.includes('-', 10)) s += 'Z';
-    return new Date(s).getTime();
-}
-
-function filterSchedule() {
-    const q = document.getElementById('search-input').value.toLowerCase();
-    if (!q) return renderSchedule(fullSchedule);
-    renderSchedule(fullSchedule.filter(e => e.episodeName.toLowerCase().includes(q)));
-}
-
-// refresh
-
-async function forceRefresh() {
-    const btn = document.getElementById('refresh-btn');
-    btn.disabled = true;
-    btn.textContent = 'refreshing...';
-    try {
-        await fetch('/api/refresh?show=' + currentShow);
-        await loadCurrent();
-        await loadSchedule(currentHours);
-        btn.textContent = 'done';
-    } catch (e) {
-        btn.textContent = 'error';
+    function tick() {
+        if (!nowEp) return;
+        const start = nowEp.startTime;
+        const end = start + nowEp.duration * 60000;
+        const now = Date.now();
+        const pct = Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100));
+        const fill = $('pfill');
+        if (fill) fill.style.width = pct.toFixed(1) + '%';
+        const bar = $('pbar');
+        if (bar) bar.setAttribute('aria-valuenow', Math.round(pct));
+        const left = $('pleft');
+        if (left) {
+            const mins = Math.ceil((end - now) / 60000);
+            left.textContent = mins > 0 ? mins + ' min left' : 'Wrapping up';
+        }
+        if (now >= end && !reloading) {
+            reloading = true;
+            loadCurrent();
+            loadSchedule();
+        }
     }
-    setTimeout(() => { btn.textContent = 'refresh'; btn.disabled = false; }, 1500);
-}
 
-// init
+    // schedule
 
-document.addEventListener('DOMContentLoaded', () => {
-    updateEpgUrls();
-    loadCurrent();
-    loadSchedule(6);
-    setInterval(() => { loadCurrent(); loadSchedule(currentHours); }, 60000);
-});
+    async function loadSchedule() {
+        const mine = slug;
+        try {
+            const r = await fetch('/api/schedule/' + hours + '?show=' + encodeURIComponent(mine));
+            const d = await r.json();
+            if (mine !== slug) return;
+            schedule = d.schedule || [];
+            renderSchedule();
+        } catch (e) {
+            if (mine !== slug) return;
+            $('schedule').innerHTML = '<p class="empty">Couldn’t load the schedule. Tap Refresh to try again.</p>';
+        }
+    }
+
+    function renderSchedule() {
+        const el = $('schedule');
+        const q = $('search').value.trim().toLowerCase();
+        const list = q ? schedule.filter((e) => (e.episodeName || '').toLowerCase().includes(q)) : schedule;
+
+        if (!list.length) {
+            el.innerHTML = q
+                ? '<p class="empty">No episodes match “' + esc(q) + '” in the next ' + hours + ' hours. Try 24h.</p>'
+                : '<p class="empty">No episodes in the next ' + hours + ' hours. Try 12h or 24h.</p>';
+            return;
+        }
+
+        const todayKey = new Date().toDateString();
+        let prevDay = todayKey;
+        let breakN = 0;
+        let html = '';
+
+        list.forEach((ep, i) => {
+            const dayKey = new Date(ep.startTime).toDateString();
+            if (dayKey !== prevDay) {
+                html += `<div class="day">${esc(fmtDay(ep.startTime))}</div>`;
+                prevDay = dayKey;
+            }
+
+            if (!q && i > 0) {
+                const prev = list[i - 1];
+                const gap = (ep.startTime - (prev.startTime + prev.duration * 60000)) / 60000;
+                if (gap > 2) {
+                    html += `<div class="row gap"><time>${Math.round(gap)} min</time><span class="name">${BREAKS[breakN++ % BREAKS.length]}</span><span></span></div>`;
+                }
+            }
+
+            html += `<div class="row">
+                <time>${esc(fmtTime(ep.startTime))}</time>
+                <span class="name">${esc(ep.episodeName)}</span>
+                <span class="code">${esc(code(ep.seasonNumber, ep.episodeNumber))}</span>
+            </div>`;
+        });
+
+        el.innerHTML = html;
+    }
+
+    // controls
+
+    function setHours(h) {
+        hours = h;
+        document.querySelectorAll('.seg button').forEach((b) => {
+            b.setAttribute('aria-pressed', String(Number(b.dataset.hours) === h));
+        });
+        loadSchedule();
+    }
+
+    async function forceRefresh() {
+        const btn = $('refresh');
+        btn.disabled = true;
+        btn.textContent = 'Refreshing…';
+        try {
+            await fetch('/api/refresh?show=' + encodeURIComponent(slug));
+            await Promise.all([loadCurrent(), loadSchedule()]);
+            btn.textContent = 'Updated';
+        } catch (e) {
+            btn.textContent = 'Failed, retry';
+        }
+        setTimeout(() => { btn.textContent = 'Refresh'; btn.disabled = false; }, 1500);
+    }
+
+    async function copyField(id, btn) {
+        const input = $(id);
+        input.select();
+        try {
+            await navigator.clipboard.writeText(input.value);
+        } catch (e) {
+            document.execCommand('copy');
+        }
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1200);
+    }
+
+    // init
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        $('channel-strip').addEventListener('click', (e) => {
+            const b = e.target.closest('button[data-slug]');
+            if (b) selectShow(b.dataset.slug);
+        });
+        document.querySelectorAll('.seg button').forEach((b) => {
+            b.addEventListener('click', () => setHours(Number(b.dataset.hours)));
+        });
+        document.querySelectorAll('[data-copy]').forEach((b) => {
+            b.addEventListener('click', () => copyField(b.dataset.copy, b));
+        });
+        $('search').addEventListener('input', renderSchedule);
+        $('refresh').addEventListener('click', forceRefresh);
+        window.addEventListener('hashchange', () => {
+            const s = decodeURIComponent(location.hash.slice(1));
+            if (s && shows.some((x) => x.slug === s)) selectShow(s);
+        });
+
+        await loadShows();
+        updateUrls();
+        loadCurrent();
+        loadSchedule();
+
+        setInterval(tick, 15000);
+        setInterval(() => { loadCurrent(); loadSchedule(); }, 60000);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) { loadCurrent(); loadSchedule(); }
+        });
+    });
+})();

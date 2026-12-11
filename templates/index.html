@@ -2,97 +2,81 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>[as] EPG</title>
-    <meta name="description" content="Schedule guide for Adult Swim 24/7 streams">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#000000">
+    <title>[as] guide</title>
+    <meta name="description" content="What's on the Adult Swim 24/7 streams right now, and what's next.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 </head>
 <body>
 
-<div id="app">
-    <nav>
-        <div class="nav-left">
-            <span class="logo">[as]</span>
-            <span class="logo-text">schedule</span>
-        </div>
-        <div class="nav-right">
-            <select id="show-selector" onchange="switchShow(this.value)">
-                <option value="rick-and-morty">Rick and Morty</option>
-                <option value="aqua-teen-hunger-force">Aqua Teen Hunger Force</option>
-                <option value="the-venture-bros">The Venture Bros</option>
-                <option value="off-the-air-smalls">Off the Air</option>
-                <option value="metalocalypse">Metalocalypse</option>
-                <option value="primal">Primal</option>
-                <option value="robot-chicken">Robot Chicken</option>
-                <option value="samurai-jack">Samurai Jack</option>
-                <option value="the-eric-andre-show">The Eric Andre Show</option>
-                <option value="channel-5">Channel 5</option>
-                <option value="infomercials">Infomercials</option>
-                <option value="black-jesus">Black Jesus</option>
-                <option value="your-pretty-face-is-going-to-hell">Your Pretty Face Is Going to Hell</option>
-            </select>
-            <button id="refresh-btn" onclick="forceRefresh()">refresh</button>
-        </div>
-    </nav>
+<header class="top">
+    <div class="wrap bar">
+        <a class="mark" href="/" aria-label="[as] guide, home">[as]<span>guide</span></a>
+        <button id="refresh" class="ghost" type="button">Refresh</button>
+    </div>
+</header>
 
-    <div class="now-bar">
-        <div class="now-col">
-            <div class="now-label">on now</div>
-            <div id="now-playing" class="now-content">
-                <span class="dim">loading...</span>
+<nav class="channels" aria-label="Channels">
+    <div class="wrap">
+        <div id="channel-strip" class="strip" role="tablist" aria-label="Channel"></div>
+    </div>
+</nav>
+
+<main class="wrap layout">
+    <section id="onair" class="onair" aria-live="polite" aria-label="On now">
+        <p class="status">Loading…</p>
+    </section>
+
+    <section class="guide" aria-label="Schedule">
+        <div class="tools">
+            <div class="seg" role="group" aria-label="Time range">
+                <button type="button" data-hours="6" aria-pressed="true">6h</button>
+                <button type="button" data-hours="12" aria-pressed="false">12h</button>
+                <button type="button" data-hours="24" aria-pressed="false">24h</button>
             </div>
+            <label class="search">
+                <span class="sr">Search episodes</span>
+                <input id="search" type="search" placeholder="Search episodes" autocomplete="off">
+            </label>
         </div>
-        <div class="now-col next-col">
-            <div class="now-label">up next</div>
-            <div id="up-next" class="now-content">
-                <span class="dim">loading...</span>
-            </div>
+        <div id="schedule" class="schedule">
+            <p class="status">Loading schedule…</p>
         </div>
-        <div class="poster-col" id="poster-col" style="display:none">
-            <img id="show-poster" src="" alt="">
-        </div>
-    </div>
+    </section>
+</main>
 
-    <div class="controls">
-        <div class="range-btns">
-            <button onclick="loadSchedule(6)" class="rbtn active" data-hours="6">6hr</button>
-            <button onclick="loadSchedule(12)" class="rbtn" data-hours="12">12hr</button>
-            <button onclick="loadSchedule(24)" class="rbtn" data-hours="24">24hr</button>
-        </div>
-        <input type="text" id="search-input" placeholder="search episodes" oninput="filterSchedule()">
-    </div>
-
-    <div id="schedule-list" class="schedule">
-        <div class="dim" style="padding:40px 0;text-align:center">loading schedule...</div>
-    </div>
-
-    <details class="epg-section">
-        <summary>epg urls (for plex / jellyfin)</summary>
-        <div class="epg-urls">
-            <div class="epg-row">
-                <label>all channels</label>
+<section class="wrap plex">
+    <details>
+        <summary>Add to Plex or Jellyfin</summary>
+        <div class="urls">
+            <div class="url">
+                <label for="epg-all">All channels</label>
                 <div class="url-row">
-                    <input type="text" id="epg-url-combined" readonly>
-                    <button onclick="copyUrl('epg-url-combined')">copy</button>
+                    <input id="epg-all" type="text" readonly>
+                    <button type="button" class="ghost" data-copy="epg-all">Copy</button>
                 </div>
             </div>
-            <div class="epg-row">
-                <label>this channel only</label>
+            <div class="url">
+                <label for="epg-one">This channel only</label>
                 <div class="url-row">
-                    <input type="text" id="epg-url-single" readonly>
-                    <button onclick="copyUrl('epg-url-single')">copy</button>
+                    <input id="epg-one" type="text" readonly>
+                    <button type="button" class="ghost" data-copy="epg-one">Copy</button>
                 </div>
             </div>
         </div>
     </details>
+</section>
 
-    <footer>
-        <span id="last-updated"></span>
-        <span>data from <a href="https://www.adultswim.com" target="_blank">adultswim.com</a></span>
-    </footer>
-</div>
+<footer class="wrap foot">
+    <span id="updated"></span>
+    <span>Schedules from <a href="https://www.adultswim.com/streams" target="_blank" rel="noopener">adultswim.com</a></span>
+</footer>
 
-<script src="/static/app.js"></script>
+<script src="/static/app.js" defer></script>
 </body>
 </html>
