@@ -2,19 +2,23 @@
   "rewrites": [
     {
       "source": "/epg.xml",
-      "destination": "/api"
+      "destination": "/api?__p=/epg.xml"
     },
     {
       "source": "/epg/:slug.xml",
-      "destination": "/api"
+      "destination": "/api?__p=/epg/:slug.xml"
     },
     {
-      "source": "/api/(.*)",
-      "destination": "/api"
+      "source": "/static/:file",
+      "destination": "/api?__p=/static/:file"
     },
     {
-      "source": "/(.*)",
-      "destination": "/api"
+      "source": "/api/:rest+",
+      "destination": "/api?__p=/api/:rest+"
+    },
+    {
+      "source": "/",
+      "destination": "/api?__p=/"
     }
   ]
 }
