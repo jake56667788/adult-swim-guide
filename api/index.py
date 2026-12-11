@@ -527,8 +527,10 @@ def get_static_file(filename):
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed_path = urlparse(self.path)
-        path = parsed_path.path
         params = parse_qs(parsed_path.query)
+        # vercel.json rewrites pass the original request path in the __p query
+        # param, because the runtime may report the rewritten path ("/api").
+        path = params.get("__p", [parsed_path.path])[0]
 
         # ── Static files ──
         if path.startswith("/static/"):
