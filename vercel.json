@@ -13,8 +13,12 @@
       "destination": "/api?__p=/static/:file"
     },
     {
-      "source": "/api/:rest+",
-      "destination": "/api?__p=/api/:rest+"
+      "source": "/api/:name/:arg",
+      "destination": "/api?__p=/api/:name/:arg"
+    },
+    {
+      "source": "/api/:name",
+      "destination": "/api?__p=/api/:name"
     },
     {
       "source": "/",
