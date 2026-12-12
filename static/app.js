@@ -4,6 +4,23 @@
 
     const $ = (id) => document.getElementById(id);
 
+    // Per-channel accent colour and TVMaze id (for artwork)
+    const META = {
+        'rick-and-morty':                     { tv: 216,   color: '#8ee04a' },
+        'aqua-teen-hunger-force':             { tv: 382,   color: '#ff6a3d' },
+        'the-venture-bros':                   { tv: 304,   color: '#f5a524' },
+        'off-the-air-smalls':                 { tv: 3971,  color: '#9b8cff' },
+        'metalocalypse':                      { tv: 928,   color: '#ff4d52' },
+        'primal':                             { tv: 42184, color: '#e8863a' },
+        'robot-chicken':                      { tv: 686,   color: '#ffd23f' },
+        'samurai-jack':                       { tv: 1603,  color: '#ff6a55' },
+        'the-eric-andre-show':                { tv: 3970,  color: '#ff5fa8' },
+        'channel-5':                          { tv: null,  color: '#4da3ff' },
+        'infomercials':                       { tv: 26853, color: '#ffe45e' },
+        'black-jesus':                        { tv: 3155,  color: '#e0b43a' },
+        'your-pretty-face-is-going-to-hell':  { tv: 2446,  color: '#b46bff' },
+    };
+
     const BREAKS = ['Commercial break', 'Station break', 'Bump', 'Intermission', 'Pool break'];
 
     let shows = [];
@@ -12,7 +29,10 @@
     let schedule = [];
     let nowEp = null;
     let nextEp = null;
+    let apiPoster = '';
     let reloading = false;
+    let tuneNext = false;
+    const art = {}; // slug -> { poster, eps: { normalizedName: url } }
 
     // helpers
 
@@ -20,13 +40,44 @@
         { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
     ));
 
+    const https = (u) => (u ? String(u).replace(/^http:/, 'https:') : '');
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const color = (s) => (META[s] && META[s].color) || '#f4f4f5';
+
     const fmtTime = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-
     const fmtDay = (ms) => new Date(ms).toLocaleDateString([], { weekday: 'long' });
-
     const code = (s, e) => (s && e ? `S${s} E${e}` : '');
-
     const showName = () => (shows.find((s) => s.slug === slug) || {}).name || '';
+
+    const thumbFor = (ep) => {
+        const a = art[slug];
+        return (a && a.eps[norm(ep.episodeName)]) || '';
+    };
+
+    const thumbHtml = (url) => `<span class="thumb">${url ? `<img src="${esc(url)}" alt="" loading="lazy" decoding="async">` : ''}</span>`;
+
+    function applyTheme() {
+        document.documentElement.style.setProperty('--accent', color(slug));
+    }
+
+    // artwork (TVMaze, straight from the browser)
+
+    async function loadArt(s) {
+        const m = META[s];
+        if (!m || !m.tv || art[s]) return;
+        art[s] = { poster: '', eps: {} };
+        try {
+            const [info, eps] = await Promise.all([
+                fetch(`https://api.tvmaze.com/shows/${m.tv}`).then((r) => r.json()),
+                fetch(`https://api.tvmaze.com/shows/${m.tv}/episodes`).then((r) => r.json()),
+            ]);
+            art[s].poster = https(info.image && (info.image.original || info.image.medium));
+            (eps || []).forEach((e) => {
+                if (e.image) art[s].eps[norm(e.name)] = https(e.image.medium || e.image.original);
+            });
+        } catch (e) { /* artwork is optional */ }
+        if (s === slug) { renderOnAir(); renderSchedule(); }
+    }
 
     // channels
 
@@ -45,7 +96,7 @@
 
     function renderChannels() {
         $('channel-strip').innerHTML = shows.map((s) => (
-            `<button type="button" role="tab" data-slug="${esc(s.slug)}" aria-selected="${s.slug === slug}">${esc(s.name)}</button>`
+            `<button type="button" class="chip" role="tab" style="--c:${color(s.slug)}" data-slug="${esc(s.slug)}" aria-selected="${s.slug === slug}"><i></i>${esc(s.name)}</button>`
         )).join('');
         const active = $('channel-strip').querySelector('[aria-selected="true"]');
         if (active) active.scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -56,11 +107,15 @@
         slug = next;
         history.replaceState(null, '', '#' + encodeURIComponent(slug));
         nowEp = nextEp = null;
+        apiPoster = '';
         schedule = [];
-        $('onair').innerHTML = '<p class="status">Loading…</p>';
+        tuneNext = true;
+        $('onair').innerHTML = '<p class="status">Tuning in…</p>';
         $('schedule').innerHTML = '<p class="status">Loading schedule…</p>';
+        applyTheme();
         renderChannels();
         updateUrls();
+        loadArt(slug);
         loadCurrent();
         loadSchedule();
     }
@@ -81,6 +136,7 @@
             if (mine !== slug) return;
             nowEp = d.now_playing || null;
             nextEp = d.up_next || null;
+            apiPoster = https(d.poster);
             if (d.last_updated) {
                 $('updated').textContent = 'Updated ' + new Date(d.last_updated).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
             }
@@ -95,36 +151,56 @@
 
     function renderOnAir() {
         const el = $('onair');
-        let html = '';
+        const poster = apiPoster || (art[slug] && art[slug].poster) || '';
 
-        if (nowEp) {
-            const facts = [code(nowEp.seasonNumber, nowEp.episodeNumber), nowEp.duration ? nowEp.duration + ' min' : '']
-                .filter(Boolean).map((f) => `<span>${esc(f)}</span>`).join('');
-            const hasDesc = nowEp.description && nowEp.description !== 'No description available.';
-            html += `
-                <div class="tally"><span class="dot" aria-hidden="true"></span><span>On now, started ${esc(fmtTime(nowEp.startTime))}</span></div>
-                <h1 class="title">${esc(nowEp.episodeName)}</h1>
-                <div class="facts">${facts}</div>
-                ${hasDesc ? `<p class="desc">${esc(nowEp.description)}</p>` : ''}
-                <div class="progress">
-                    <div class="bar-track" role="progressbar" aria-label="Episode progress" aria-valuemin="0" aria-valuemax="100" id="pbar">
-                        <div class="fill" id="pfill"></div>
+        if (!nowEp) {
+            el.innerHTML = '<p class="status">Nothing is scheduled on this channel right now.</p>';
+            return;
+        }
+
+        const end = nowEp.startTime + nowEp.duration * 60000;
+        const hasDesc = nowEp.description && nowEp.description !== 'No description available.';
+        const pills = [code(nowEp.seasonNumber, nowEp.episodeNumber), nowEp.duration ? nowEp.duration + ' min' : '']
+            .filter(Boolean).map((f) => `<span class="pill">${esc(f)}</span>`).join('');
+
+        el.innerHTML = `
+            <article class="hero">
+                <div class="backdrop"></div><div class="veil"></div>
+                <div class="hero-top">
+                    ${poster ? `<img class="poster" src="${esc(poster)}" alt="">` : ''}
+                    <div class="hero-meta">
+                        <div class="tally"><span class="dot" aria-hidden="true"></span>On now</div>
+                        <div class="range">${esc(fmtTime(nowEp.startTime))} to ${esc(fmtTime(end))}</div>
+                        <div class="facts">${pills}</div>
                     </div>
-                    <div class="left"><span id="pleft"></span><span>Ends ${esc(fmtTime(nowEp.startTime + nowEp.duration * 60000))}</span></div>
-                </div>`;
-        } else {
-            html += '<p class="status">Nothing is scheduled on this channel right now.</p>';
-        }
-
-        if (nextEp) {
-            html += `
+                </div>
+                <h1 class="title">${esc(nowEp.episodeName)}</h1>
+                ${hasDesc ? `<p class="desc">${esc(nowEp.description)}</p>` : ''}
+                <a class="watch" href="https://www.adultswim.com/streams/${encodeURIComponent(slug)}" target="_blank" rel="noopener">Watch live</a>
+                <div class="progress">
+                    <div class="track" role="progressbar" aria-label="Episode progress" aria-valuemin="0" aria-valuemax="100" id="pbar"><div class="fill" id="pfill"></div></div>
+                    <div class="left"><span id="pleft"></span><span>Ends ${esc(fmtTime(end))}</span></div>
+                </div>
+                ${nextEp ? `
                 <div class="next">
-                    <h2>Up next</h2>
-                    <div class="next-row"><time>${esc(fmtTime(nextEp.startTime))}</time><strong>${esc(nextEp.episodeName)}</strong></div>
-                </div>`;
+                    ${thumbHtml(thumbFor(nextEp))}
+                    <div class="next-text">
+                        <div class="next-label">Up next at ${esc(fmtTime(nextEp.startTime))}</div>
+                        <div class="next-name">${esc(nextEp.episodeName)}</div>
+                    </div>
+                </div>` : ''}
+            </article>`;
+
+        if (poster) el.querySelector('.backdrop').style.backgroundImage = `url("${poster}")`;
+        document.title = (showName() ? showName() + ': ' : '') + nowEp.episodeName;
+
+        if (tuneNext) {
+            tuneNext = false;
+            const hero = el.querySelector('.hero');
+            hero.classList.add('tune');
+            hero.addEventListener('animationend', () => hero.classList.remove('tune'), { once: true });
         }
 
-        el.innerHTML = html;
         tick();
     }
 
@@ -178,15 +254,14 @@
             return;
         }
 
-        const todayKey = new Date().toDateString();
-        let prevDay = todayKey;
+        let prevDay = new Date().toDateString();
         let breakN = 0;
         let html = '';
 
         list.forEach((ep, i) => {
             const dayKey = new Date(ep.startTime).toDateString();
             if (dayKey !== prevDay) {
-                html += `<div class="day">${esc(fmtDay(ep.startTime))}</div>`;
+                html += `<h2 class="day">${esc(fmtDay(ep.startTime))}</h2>`;
                 prevDay = dayKey;
             }
 
@@ -194,14 +269,17 @@
                 const prev = list[i - 1];
                 const gap = (ep.startTime - (prev.startTime + prev.duration * 60000)) / 60000;
                 if (gap > 2) {
-                    html += `<div class="row gap"><time>${Math.round(gap)} min</time><span class="name">${BREAKS[breakN++ % BREAKS.length]}</span><span></span></div>`;
+                    html += `<div class="gap">${Math.round(gap)} min ${BREAKS[breakN++ % BREAKS.length].toLowerCase()}</div>`;
                 }
             }
 
-            html += `<div class="row">
-                <time>${esc(fmtTime(ep.startTime))}</time>
-                <span class="name">${esc(ep.episodeName)}</span>
-                <span class="code">${esc(code(ep.seasonNumber, ep.episodeNumber))}</span>
+            const c = code(ep.seasonNumber, ep.episodeNumber);
+            html += `<div class="item">
+                ${thumbHtml(thumbFor(ep))}
+                <div class="item-text">
+                    <div class="item-meta"><span>${esc(fmtTime(ep.startTime))}</span>${c ? `<span>${esc(c)}</span>` : ''}</div>
+                    <div class="item-name">${esc(ep.episodeName)}</div>
+                </div>
             </div>`;
         });
 
@@ -265,7 +343,9 @@
         });
 
         await loadShows();
+        applyTheme();
         updateUrls();
+        loadArt(slug);
         loadCurrent();
         loadSchedule();
 
