@@ -2,33 +2,30 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="color-scheme" content="dark">
     <meta name="theme-color" content="#000000">
     <title>[as] guide</title>
     <meta name="description" content="What's on the Adult Swim 24/7 streams right now, and what's next.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Instrument+Sans:wdth,wght@75..100,400..700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+<div class="ambient" aria-hidden="true"></div>
 
-<header class="top">
-    <div class="wrap bar">
-        <a class="mark" href="/" aria-label="[as] guide, home">[as]<span>guide</span></a>
-        <button id="refresh" class="ghost" type="button">Refresh</button>
-    </div>
+<header class="wrap bar">
+    <a class="mark" href="/" aria-label="[as] guide, home">[as]<span>guide</span></a>
+    <button id="refresh" class="ghost" type="button">Refresh</button>
 </header>
 
-<nav class="channels" aria-label="Channels">
-    <div class="wrap">
-        <div id="channel-strip" class="strip" role="tablist" aria-label="Channel"></div>
-    </div>
+<nav class="wrap channels" aria-label="Channels">
+    <div id="channel-strip" class="strip" role="tablist" aria-label="Channel"></div>
 </nav>
 
 <main class="wrap layout">
-    <section id="onair" class="onair" aria-live="polite" aria-label="On now">
+    <section id="onair" class="onair" aria-label="On now">
         <p class="status">Loading…</p>
     </section>
 
@@ -74,7 +71,7 @@
 
 <footer class="wrap foot">
     <span id="updated"></span>
-    <span>Schedules from <a href="https://www.adultswim.com/streams" target="_blank" rel="noopener">adultswim.com</a></span>
+    <span>Schedules from <a href="https://www.adultswim.com/streams" target="_blank" rel="noopener">adultswim.com</a>, artwork from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVMaze</a></span>
 </footer>
 
 <script src="/static/app.js" defer></script>
