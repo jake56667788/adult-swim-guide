@@ -9,70 +9,86 @@
     <meta name="description" content="What's on the Adult Swim 24/7 streams right now, and what's next.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Instrument+Sans:wdth,wght@75..100,400..700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<div class="ambient" aria-hidden="true"></div>
+<a class="skip" href="#schedule-head">Skip to schedule</a>
 
-<header class="wrap bar">
-    <a class="mark" href="/" aria-label="[as] guide, home">[as]<span>guide</span></a>
-    <button id="refresh" class="ghost" type="button">Refresh</button>
+<header class="top">
+    <div class="top-in">
+        <a class="mark" href="/" aria-label="[as] guide, home"><b>[as]</b><span>guide</span></a>
+        <div class="top-right">
+            <time id="clock" class="clock" aria-hidden="true"></time>
+            <button id="refresh" class="textbtn" type="button">Refresh</button>
+        </div>
+    </div>
 </header>
 
-<nav class="wrap channels" aria-label="Channels">
-    <div id="channel-strip" class="strip" role="tablist" aria-label="Channel"></div>
-</nav>
+<div class="shell">
+    <nav class="rail" aria-label="Channels">
+        <p class="label rail-label" aria-hidden="true">Channels</p>
+        <div id="channel-strip" class="strip" role="tablist" aria-label="Channel"></div>
+    </nav>
 
-<main class="wrap layout">
-    <section id="onair" class="onair" aria-label="On now">
-        <p class="status">Loading…</p>
-    </section>
+    <main id="main" class="main">
+        <div id="panel" role="tabpanel">
+        <section id="onair" class="onair" aria-label="On now">
+            <p class="status">Loading…</p>
+        </section>
 
-    <section class="guide" aria-label="Schedule">
-        <div class="tools">
-            <div class="seg" role="group" aria-label="Time range">
-                <button type="button" data-hours="6" aria-pressed="true">6h</button>
-                <button type="button" data-hours="12" aria-pressed="false">12h</button>
-                <button type="button" data-hours="24" aria-pressed="false">24h</button>
-            </div>
-            <label class="search">
-                <span class="sr">Search episodes</span>
-                <input id="search" type="search" placeholder="Search episodes" autocomplete="off">
-            </label>
-        </div>
-        <div id="schedule" class="schedule">
-            <p class="status">Loading schedule…</p>
-        </div>
-    </section>
-</main>
-
-<section class="wrap plex">
-    <details>
-        <summary>Add to Plex or Jellyfin</summary>
-        <div class="urls">
-            <div class="url">
-                <label for="epg-all">All channels</label>
-                <div class="url-row">
-                    <input id="epg-all" type="text" readonly>
-                    <button type="button" class="ghost" data-copy="epg-all">Copy</button>
+        <section class="guide" aria-labelledby="schedule-head">
+            <div class="guide-head">
+                <h2 id="schedule-head" class="guide-title" tabindex="-1">Schedule</h2>
+                <div class="tools">
+                    <div class="seg" role="group" aria-label="Time range">
+                        <button type="button" data-hours="6" aria-pressed="true">6h</button>
+                        <button type="button" data-hours="12" aria-pressed="false">12h</button>
+                        <button type="button" data-hours="24" aria-pressed="false">24h</button>
+                    </div>
+                    <label class="search">
+                        <span class="sr">Search episodes</span>
+                        <input id="search" type="search" placeholder="Search episodes" autocomplete="off" spellcheck="false">
+                    </label>
                 </div>
             </div>
-            <div class="url">
-                <label for="epg-one">This channel only</label>
-                <div class="url-row">
-                    <input id="epg-one" type="text" readonly>
-                    <button type="button" class="ghost" data-copy="epg-one">Copy</button>
-                </div>
+            <div id="schedule" class="schedule" aria-busy="true">
+                <p class="status">Loading schedule…</p>
             </div>
-        </div>
-    </details>
-</section>
+        </section>
 
-<footer class="wrap foot">
-    <span id="updated"></span>
-    <span>Schedules from <a href="https://www.adultswim.com/streams" target="_blank" rel="noopener">adultswim.com</a>, artwork from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVMaze</a></span>
-</footer>
+        <section class="plex" aria-label="Add to Plex or Jellyfin">
+            <details>
+                <summary><span>Add to Plex or Jellyfin</span><i aria-hidden="true"></i></summary>
+                <p class="plex-note">Paste one of these XMLTV guide addresses into your DVR or Live TV settings.</p>
+                <div class="urls">
+                    <div class="url">
+                        <label for="epg-all">All channels</label>
+                        <div class="url-row">
+                            <input id="epg-all" type="text" readonly>
+                            <button type="button" class="btn" data-copy="epg-all">Copy</button>
+                        </div>
+                    </div>
+                    <div class="url">
+                        <label for="epg-one">This channel only</label>
+                        <div class="url-row">
+                            <input id="epg-one" type="text" readonly>
+                            <button type="button" class="btn" data-copy="epg-one">Copy</button>
+                        </div>
+                    </div>
+                </div>
+            </details>
+        </section>
+
+        <footer class="foot">
+            <span id="updated"></span>
+            <span>Schedules from <a href="https://www.adultswim.com/streams" target="_blank" rel="noopener">adultswim.com</a>, artwork from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVMaze</a>.</span>
+        </footer>
+        </div>
+    </main>
+</div>
+
+<p id="announce" class="sr" aria-live="polite" aria-atomic="true"></p>
 
 <script src="/static/app.js" defer></script>
 </body>
