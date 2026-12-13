@@ -13,10 +13,8 @@ import { cn, code, fmtTime, minsWord } from "@/lib/utils";
 type Props = {
   slug: string;
   showName: string;
-  chIndex: number;
   current: CurrentResponse | null;
   schedule: Episode[];
-  bump: string;
   art: ArtMap;
   loading: boolean;
   error: boolean;
@@ -30,24 +28,14 @@ const streamUrl = (slug: string) =>
 const OnAir = memo(function OnAir({
   slug,
   showName,
-  chIndex,
   current,
   schedule,
-  bump,
   art,
   loading,
   error,
   onRetry,
   now,
 }: Props) {
-  const chLine = (
-    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-2">
-      <span className="text-ink">{showName}</span>
-      <span className="text-ink-3">·</span>
-      <span className="text-ink-3">Ch {String(chIndex + 1).padStart(2, "0")}</span>
-    </p>
-  );
-
   if (error && !current) {
     return (
       <section aria-label="On now" className="border-b border-line py-14 text-center">
@@ -62,7 +50,7 @@ const OnAir = memo(function OnAir({
   if (loading && !current) {
     return (
       <section aria-label="On now" className="border-b border-line pb-8 pt-7">
-        {chLine}
+        <Skeleton className="h-3 w-24" />
         <Skeleton className="mt-8 h-3 w-14" />
         <Skeleton className="mt-3 h-12 w-full max-w-lg" />
         <Skeleton className="mt-4 h-3.5 w-64" />
@@ -82,18 +70,10 @@ const OnAir = memo(function OnAir({
         aria-label="On now"
         className="tune-in border-b border-line pb-10 pt-7"
       >
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          {chLine}
-          <span className="inline-flex items-center gap-2 text-[11px] text-ink-2">
-            <span aria-hidden="true" className="size-1.5 rounded-full border border-ink-3" />
-            Break
-          </span>
-        </div>
-        <p className="mt-8 max-w-[20ch] text-balance text-[clamp(1.75rem,4.5vw,2.75rem)] font-semibold leading-[1.05] tracking-tight">
-          {bump}
-        </p>
+        <p className="text-[12px] text-ink-2">{showName}</p>
+        <p className="mt-6 text-[13px] text-ink-2">On a break</p>
         {up ? (
-          <p className="mt-5 max-w-[48ch] text-[13px] leading-relaxed text-ink-2">
+          <p className="mt-4 max-w-[48ch] text-[13px] leading-relaxed text-ink-2">
             Back at <span className="text-ink">{fmtTime(up.startTime)}</span> with{" "}
             <span className="text-ink">{up.episodeName}</span>
             {mins !== null && mins > 0 && (
@@ -101,7 +81,7 @@ const OnAir = memo(function OnAir({
             )}
           </p>
         ) : (
-          <p className="mt-5 text-[13px] text-ink-2">
+          <p className="mt-4 text-[13px] text-ink-2">
             Nothing scheduled right now.
           </p>
         )}
@@ -136,17 +116,11 @@ const OnAir = memo(function OnAir({
       aria-busy={loading}
       className="tune-in border-b border-line pb-8 pt-7"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        {chLine}
-        <span className="inline-flex items-center gap-2 text-[11px] text-ink">
-          <span aria-hidden="true" className="size-1.5 animate-blink rounded-full bg-accent" />
-          On air
-        </span>
-      </div>
+      <p className="text-[12px] text-ink-2">{showName}</p>
 
       <div
         className={cn(
-          "mt-7 grid gap-8",
+          "mt-6 grid gap-8",
           poster && "lg:grid-cols-[minmax(0,1fr)_160px]",
         )}
       >
@@ -187,7 +161,7 @@ const OnAir = memo(function OnAir({
               }
             >
               <div
-                className="h-full origin-left bg-accent transition-transform duration-1000 ease-linear"
+                className="h-full origin-left bg-ink-2 transition-transform duration-1000 ease-linear"
                 style={{ transform: `scaleX(${(pct / 100).toFixed(4)})` }}
               />
             </div>

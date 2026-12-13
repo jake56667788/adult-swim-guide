@@ -11,7 +11,7 @@ import type { ArtMap } from "@/lib/art";
 import { thumbFor } from "@/lib/art";
 import type { Episode } from "@/lib/api";
 import { BREAKS } from "@/lib/quotes";
-import { cn, code, fmtDate, fmtDay, timeParts } from "@/lib/utils";
+import { code, fmtDate, fmtDay, timeParts } from "@/lib/utils";
 
 type Row =
   | { type: "day"; ms: number }
@@ -183,7 +183,7 @@ const Schedule = memo(function Schedule({
                 </li>
               );
             }
-            const { ep, first } = row;
+            const { ep } = row;
             const t = timeParts(ep.startTime);
             const c = code(ep.seasonNumber, ep.episodeNumber);
             return (
@@ -201,16 +201,8 @@ const Schedule = memo(function Schedule({
                 </div>
                 {withArt && <Thumb src={thumbFor(art, slug, ep)} className="aspect-video w-20 rounded" />}
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    {first && (
-                      <span
-                        aria-hidden="true"
-                        className="size-1.5 shrink-0 animate-blink rounded-full bg-accent"
-                      />
-                    )}
-                    <span className="truncate text-[13px] font-medium leading-snug">
-                      {ep.episodeName}
-                    </span>
+                  <div className="truncate text-[13px] font-medium leading-snug">
+                    {ep.episodeName}
                   </div>
                   <div className="mt-1 flex items-center gap-1.5 text-[11px] tabular-nums text-ink-3">
                     {c && <span>{c}</span>}

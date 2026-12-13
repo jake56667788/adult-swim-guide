@@ -12,7 +12,6 @@ import { fetchCurrent, fetchSchedule, fetchShows, refreshShow } from "@/lib/api"
 import type { CurrentResponse, ScheduleResponse, Show } from "@/lib/api";
 import { loadArt, type ArtMap } from "@/lib/art";
 import { channelColor, channelName, FALLBACK_SHOWS } from "@/lib/meta";
-import { randomBump } from "@/lib/quotes";
 import TopBar, { type RefreshState, type SignalStatus } from "./TopBar";
 import ChannelRail from "./ChannelRail";
 import OnAir from "./OnAir";
@@ -34,7 +33,6 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
   const [errorCurrent, setErrorCurrent] = useState(false);
   const [errorSchedule, setErrorSchedule] = useState(false);
   const [refreshState, setRefreshState] = useState<RefreshState>("idle");
-  const [bump, setBump] = useState(() => randomBump());
   const [now, setNow] = useState<number | null>(null);
   const [art, setArt] = useState<ArtMap>({});
 
@@ -107,7 +105,6 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
       setErrorCurrent(false);
       setErrorSchedule(false);
       setQuery("");
-      setBump(randomBump());
       loadArt(next, artStore.current).then(() =>
         setArt({ ...artStore.current }),
       );
@@ -121,9 +118,9 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
     (next: string) => {
       if (!next || next === slugRef.current) return;
       startChannel(next);
-      const i = showsRef.current.findIndex((s) => s.slug === next);
-      const name = showsRef.current[i]?.name || channelName(next);
-      announce(`Channel ${String(i + 1).padStart(2, "0")}, ${name}.`);
+      const name =
+        showsRef.current.find((s) => s.slug === next)?.name || channelName(next);
+      announce(name);
     },
     [announce, startChannel],
   );
@@ -300,10 +297,6 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
         : "break";
   const showName =
     shows.find((s) => s.slug === slug)?.name || channelName(slug);
-  const chIndex = Math.max(
-    0,
-    shows.findIndex((s) => s.slug === slug),
-  );
 
   return (
     <div
@@ -327,10 +320,8 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
             <OnAir
               slug={slug}
               showName={showName}
-              chIndex={chIndex}
               current={current}
               schedule={scheduleData?.schedule ?? []}
-              bump={bump}
               art={art}
               loading={loadingCurrent}
               error={errorCurrent}

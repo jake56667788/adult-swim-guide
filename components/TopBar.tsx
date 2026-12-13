@@ -54,18 +54,9 @@ const TopBar = memo(function TopBar({
         </Link>
         <div className="flex items-center gap-3 md:gap-4">
           <span
-            className="hidden items-center gap-2 text-[11px] text-ink-2 sm:inline-flex"
+            className="hidden text-[11px] text-ink-2 sm:inline"
             role="status"
           >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "size-1.5 rounded-full",
-                status === "loading" && "animate-pulse bg-ink-3",
-                status === "live" && "animate-blink bg-accent",
-                status === "break" && "border border-ink-3",
-              )}
-            />
             {LABEL[status]}
           </span>
           <Clock />
