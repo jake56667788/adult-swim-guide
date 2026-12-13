@@ -45,10 +45,10 @@ export default function About({ slug }: { slug?: string }) {
       <p className="mt-3 max-w-[68ch]">
         {SITE_NAME} shows what is on right now and what is next on each Adult
         Swim 24/7 stream channel. It also publishes the same schedule as a free
-        XMLTV electronic program guide (EPG) that Jellyfin, Plex-compatible
-        tools and other DVR or IPTV software can read. It is an unofficial fan
-        project and is not affiliated with Adult Swim. It provides schedule
-        data only; the streams play on adultswim.com.
+        XMLTV electronic program guide (EPG) that Plex, Jellyfin and other DVR
+        or IPTV software can read. It is an unofficial fan project and is not
+        affiliated with Adult Swim. It provides schedule data only; the
+        streams play on adultswim.com.
       </p>
 
       <h3 className={h3Cls}>XMLTV guide URLs</h3>
@@ -72,10 +72,35 @@ export default function About({ slug }: { slug?: string }) {
       </ol>
 
       <h3 className={h3Cls}>Add the guide to Plex</h3>
+      <ol className="mt-3 max-w-[68ch] list-decimal space-y-1.5 pl-5">
+        <li>In Plex Web, open your server settings and go to Live TV &amp; DVR.</li>
+        <li>
+          Click DVR Setup. If you already have a DVR, delete it first. The XMLTV
+          option only appears during initial setup.
+        </li>
+        <li>
+          Select your tuner, choose Antenna or Cable, and pick any country. The
+          country does not matter for XMLTV.
+        </li>
+        <li>
+          Click the link asking whether you have an XMLTV guide, choose a
+          language, and paste one of the XMLTV URLs above.
+        </li>
+        <li>Name the guide, review the channel mapping and finish.</li>
+      </ol>
       <p className="mt-3 max-w-[68ch]">
-        Plex&rsquo;s own Live TV &amp; DVR setup does not accept an XMLTV URL
-        directly. Load the URL into a tool that imports XMLTV, such as Threadfin
-        or xTeVe, then point Plex at that tool.
+        The XMLTV guide replaces Plex&rsquo;s own guide data for that DVR, and
+        you still need a tuner or IPTV source that provides the channels. Steps
+        follow Plex&rsquo;s own article,{" "}
+        <a
+          href="https://support.plex.tv/articles/using-an-xmltv-guide/"
+          target="_blank"
+          rel="noopener"
+          className={linkCls}
+        >
+          Using an XMLTV guide
+        </a>
+        .
       </p>
 
       <h3 className={h3Cls}>All channels</h3>
