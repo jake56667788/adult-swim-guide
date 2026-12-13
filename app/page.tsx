@@ -7,9 +7,8 @@ export const metadata: Metadata = pageMeta(ROOT_TITLE, ROOT_DESCRIPTION, "/");
 
 export default function Home() {
   return (
-    <>
-      <GuideApp />
+    <GuideApp>
       <About />
-    </>
+    </GuideApp>
   );
 }

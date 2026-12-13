@@ -35,9 +35,8 @@ export default async function ChannelPage({
 }) {
   const { slug } = await params;
   return (
-    <>
-      <GuideApp initialSlug={slug} />
+    <GuideApp initialSlug={slug}>
       <About slug={slug} />
-    </>
+    </GuideApp>
   );
 }

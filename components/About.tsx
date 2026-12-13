@@ -124,11 +124,10 @@ const FAQS: { q: string; a: ReactNode }[] = [
   },
 ];
 
-// Server-rendered FAQ and channel links. The answers are in the HTML even
-// when collapsed, so search engines can read them without running JS.
+// Server-rendered FAQ and channel links. Rendered inside GuideApp's column,
+// between the feeds row and the footer. The answers are in the HTML even when
+// collapsed, so search engines can read them without running JS.
 export default function About({ slug }: { slug?: string }) {
-  const name = slug ? CHANNEL_NAMES[slug] : undefined;
-
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "WebApplication",
@@ -139,11 +138,12 @@ export default function About({ slug }: { slug?: string }) {
     operatingSystem: "Any",
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   };
+  const name = slug ? CHANNEL_NAMES[slug] : undefined;
 
   return (
     <section
       aria-labelledby="faq-head"
-      className="mx-auto max-w-[880px] px-4 pb-12 pt-10 text-[13px] leading-relaxed text-ink-2 md:px-8"
+      className="pb-2 pt-8 text-[13px] leading-relaxed text-ink-2"
     >
       <script
         type="application/ld+json"
@@ -151,13 +151,12 @@ export default function About({ slug }: { slug?: string }) {
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <h2 id="faq-head" className="pb-3 text-[15px] font-medium text-ink">
-        {name
-          ? `${name} on Adult Swim 24/7: guide and XMLTV FAQ`
-          : "FAQ: Adult Swim 24/7 guide and XMLTV EPG for Plex and Jellyfin"}
+      <h2 id="faq-head" className="pb-2 text-[13px] font-medium text-ink">
+        FAQ
+        {name && <span className="sr-only"> about the {name} guide</span>}
       </h2>
 
-      <div className="border-t border-line">
+      <div>
         {FAQS.map(({ q, a }) => (
           <details key={q} className="group border-b border-line">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-[13px] font-medium text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink [&::-webkit-details-marker]:hidden">
@@ -172,7 +171,7 @@ export default function About({ slug }: { slug?: string }) {
         ))}
       </div>
 
-      <h3 className="mt-10 text-[13px] font-medium text-ink">All channels</h3>
+      <h3 className="mt-8 text-[13px] font-medium text-ink">All channels</h3>
       <nav aria-label="All channels" className="mt-3">
         <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
           {Object.entries(CHANNEL_NAMES).map(([s, n]) => (
