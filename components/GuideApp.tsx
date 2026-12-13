@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
 import { fetchCurrent, fetchSchedule, fetchShows, refreshShow } from "@/lib/api";
@@ -19,7 +20,13 @@ import Schedule from "./Schedule";
 import EpgFeeds from "./EpgFeeds";
 import Footer from "./Footer";
 
-export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
+export default function GuideApp({
+  initialSlug,
+  children,
+}: {
+  initialSlug?: string;
+  children?: ReactNode;
+}) {
   const router = useRouter();
 
   const [shows, setShows] = useState<Show[]>([]);
@@ -325,6 +332,7 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
               onRetry={() => loadSchedule(slugRef.current, hoursRef.current)}
             />
             <EpgFeeds slug={slug} />
+            {children}
             <Footer lastUpdated={current?.last_updated ?? null} />
           </div>
         </main>
