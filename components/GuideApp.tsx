@@ -38,7 +38,6 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
   const [now, setNow] = useState<number | null>(null);
   const [art, setArt] = useState<ArtMap>({});
 
-  // Mutable stores kept out of render; snapshots go to state.
   const artStore = useRef<ArtMap>({});
   const slugRef = useRef(initialSlug ?? "");
   const hoursRef = useRef(6);
@@ -134,7 +133,6 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
     selectShowRef.current = selectShow;
   }, [selectShow]);
 
-  // Boot: load the channel list, resolve the initial channel, migrate #hash URLs.
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -177,7 +175,6 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Route → channel sync (back/forward, rail navigation on /[slug])
   useEffect(() => {
     if (!initialSlug) return;
     if (
@@ -188,14 +185,12 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
     }
   }, [initialSlug]);
 
-  // Clock + progress tick
   useEffect(() => {
     setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
 
-  // Poll: refresh data every minute and when the tab becomes visible again
   useEffect(() => {
     const t = setInterval(() => {
       loadCurrent(slugRef.current);
@@ -214,7 +209,6 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
     };
   }, [loadCurrent, loadSchedule]);
 
-  // Rollover: reload as soon as the current episode ends (or a break is over)
   useEffect(() => {
     if (now == null || rolling.current) return;
     const np = current?.now_playing;
@@ -269,7 +263,6 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
     setTimeout(() => setRefreshState("idle"), 1500);
   }, [loadCurrent, loadSchedule]);
 
-  // "/" focuses the episode search
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -289,7 +282,6 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Document title follows the on-now episode
   useEffect(() => {
     const name = shows.find((s) => s.slug === slug)?.name || channelName(slug);
     const np = current?.now_playing;
@@ -315,7 +307,7 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
 
   return (
     <div
-      className="min-h-dvh"
+      className="min-h-dvh bg-bg"
       style={{ "--accent": channelColor(slug) } as CSSProperties}
     >
       <a href="#schedule-head" className="skip">
@@ -330,7 +322,7 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
             id="panel"
             role="tabpanel"
             aria-label={showName || "Channel"}
-            className="mx-auto max-w-[880px] px-5 md:px-8"
+            className="mx-auto max-w-[880px] px-4 md:px-8"
           >
             <OnAir
               slug={slug}

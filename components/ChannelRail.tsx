@@ -13,7 +13,7 @@ type Props = {
   className?: string;
 };
 
-// Channel list: a sticky left rail on desktop, a horizontal strip on phones.
+// Channel list: sticky left rail on desktop (dashboard style), horizontal strip on phones.
 const ChannelRail = memo(function ChannelRail({
   shows,
   slug,
@@ -36,7 +36,7 @@ const ChannelRail = memo(function ChannelRail({
     });
   }, [slug, shows, variant]);
 
-  // Roving-tabindex arrow-key navigation (ported from the original guide)
+  // Roving-tabindex arrow-key navigation
   const onKeyDown = (e: React.KeyboardEvent) => {
     const root = listRef.current;
     if (!root) return;
@@ -75,14 +75,14 @@ const ChannelRail = memo(function ChannelRail({
           tabIndex={on ? 0 : -1}
           onClick={() => onSelect(s.slug)}
           className={cn(
-            "shrink-0 rounded-md px-3 py-2 text-[12.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink",
-            on ? "bg-ink text-bg" : "text-ink-2 hover:text-ink",
+            "shrink-0 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink",
+            on ? "bg-surface-2 text-ink" : "text-ink-2 hover:text-ink hover:bg-surface",
           )}
         >
           <span
             className={cn(
               "mr-2 font-mono text-[10px] tabular-nums",
-              on ? "opacity-60" : "text-ink-3",
+              on ? "opacity-50" : "text-ink-3",
             )}
           >
             {chNum(i)}
@@ -92,6 +92,7 @@ const ChannelRail = memo(function ChannelRail({
       );
     }
 
+    // Desktop rail — full-width rounded pill when selected (MailNode / Milo style)
     return (
       <button
         key={s.slug}
@@ -103,20 +104,15 @@ const ChannelRail = memo(function ChannelRail({
         tabIndex={on ? 0 : -1}
         onClick={() => onSelect(s.slug)}
         className={cn(
-          "group relative flex w-full items-center gap-3 px-4 py-[9px] text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ink",
-          on ? "bg-surface-2 text-ink" : "hover:bg-surface-2/60",
+          "group relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors duration-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ink",
+          on
+            ? "bg-surface-2 text-ink"
+            : "text-ink-2 hover:bg-surface hover:text-ink",
         )}
       >
         <span
-          aria-hidden="true"
           className={cn(
-            "absolute left-0 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-full bg-accent transition-opacity duration-150",
-            on ? "opacity-100" : "opacity-0",
-          )}
-        />
-        <span
-          className={cn(
-            "w-6 shrink-0 font-mono text-[11px] tabular-nums",
+            "w-5 shrink-0 font-mono text-[11px] tabular-nums",
             on ? "text-ink-2" : "text-ink-3",
           )}
         >
@@ -128,8 +124,8 @@ const ChannelRail = memo(function ChannelRail({
         <span
           aria-hidden="true"
           className={cn(
-            "size-1.5 shrink-0 rounded-[2px] transition-opacity duration-150",
-            on ? "opacity-100" : "opacity-0 group-hover:opacity-80",
+            "size-1.5 shrink-0 rounded-full transition-opacity duration-100",
+            on ? "opacity-100" : "opacity-0 group-hover:opacity-70",
           )}
           style={{ background: channelColor(s.slug) }}
         />
@@ -142,7 +138,7 @@ const ChannelRail = memo(function ChannelRail({
       <nav
         aria-label="Channels"
         className={cn(
-          "sticky top-14 z-20 border-b border-line bg-bg/85 backdrop-blur-md lg:hidden",
+          "sticky top-12 z-20 border-b border-line bg-bg/90 backdrop-blur-md lg:hidden",
           className,
         )}
       >
@@ -151,7 +147,7 @@ const ChannelRail = memo(function ChannelRail({
           role="tablist"
           aria-label="Channel"
           onKeyDown={onKeyDown}
-          className="scrollbar-none flex gap-1 overflow-x-auto px-4 py-2"
+          className="scrollbar-none flex gap-1 overflow-x-auto px-3 py-2"
         >
           {items}
         </div>
@@ -163,19 +159,24 @@ const ChannelRail = memo(function ChannelRail({
     <nav
       aria-label="Channels"
       className={cn(
-        "sticky top-14 hidden h-[calc(100vh-3.5rem)] w-56 shrink-0 flex-col border-r border-line lg:flex",
+        "sticky top-12 hidden h-[calc(100vh-3rem)] w-60 shrink-0 flex-col border-r border-line bg-bg lg:flex",
         className,
       )}
     >
-      <p className="px-4 pb-2 pt-6 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-ink-3">
-        Channels · {shows.length}
-      </p>
+      <div className="px-3 pb-2 pt-5">
+        <p className="px-3 font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-ink-3">
+          Channels
+        </p>
+        <p className="mt-0.5 px-3 font-mono text-[10px] text-ink-3">
+          {shows.length} active
+        </p>
+      </div>
       <div
         ref={listRef}
         role="tablist"
         aria-label="Channel"
         onKeyDown={onKeyDown}
-        className="flex flex-1 flex-col overflow-y-auto pb-6"
+        className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-6"
       >
         {items}
       </div>

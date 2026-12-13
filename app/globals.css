@@ -1,23 +1,22 @@
 @import "tailwindcss";
 
-/* ─── Design tokens: mirrored from Vercel's Geist dark palette ─────────── */
+/* ─── Design tokens: colder, denser, closer to dashboard UIs ─────────── */
 
 @theme {
-  --color-bg: #000000;
-  --color-surface: #0a0a0a;
-  --color-surface-2: #171717;
-  --color-line: #262626;
-  --color-line-strong: #333333;
-  --color-ink: #ededed;
-  --color-ink-2: #a1a1a1;
-  --color-ink-3: #6f6f6f;
+  --color-bg: #0a0a0a;
+  --color-surface: #111111;
+  --color-surface-2: #1a1a1a;
+  --color-line: #1f1f1f;
+  --color-line-strong: #2a2a2a;
+  --color-ink: #e8e8e8;
+  --color-ink-2: #9a9a9a;
+  --color-ink-3: #5c5c5c;
   --animate-blink: blink 2s steps(1, end) infinite;
 }
 
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  /* Per-channel accent, set inline on the app root (defaults to Rick green) */
   --color-accent: var(--accent);
 }
 
@@ -44,11 +43,11 @@
 /* ─── Base ──────────────────────────────────────────────────────────────── */
 
 html {
-  scroll-padding-top: 5.5rem;
+  scroll-padding-top: 4.5rem;
 }
 
 body {
-  background: #000;
+  background: #0a0a0a;
 }
 
 ::selection {
@@ -58,17 +57,18 @@ body {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #333 transparent;
+  scrollbar-color: #2a2a2a transparent;
 }
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #333;
+  background: #2a2a2a;
+  border-radius: 3px;
 }
 
 .scrollbar-none {
@@ -84,7 +84,7 @@ body {
   left: 8px;
   z-index: 100;
   padding: 10px 14px;
-  background: #ededed;
+  background: #e8e8e8;
   color: #000;
   font-size: 13px;
   font-weight: 600;
@@ -99,7 +99,7 @@ body {
 /* ─── Skeleton shimmer ──────────────────────────────────────────────────── */
 
 .skeleton {
-  background: linear-gradient(100deg, #0a0a0a 40%, #1c1c1c 50%, #0a0a0a 60%);
+  background: linear-gradient(100deg, #111111 40%, #1f1f1f 50%, #111111 60%);
   background-size: 200% 100%;
   animation: shimmer 1.5s linear infinite;
 }

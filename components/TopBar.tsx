@@ -41,28 +41,28 @@ const TopBar = memo(function TopBar({
   onRefresh: () => void;
 }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-4 px-5 md:px-8">
+    <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur-md">
+      <div className="mx-auto flex h-12 max-w-[1440px] items-center justify-between gap-4 px-4 md:px-6">
         <Link
           href="/"
-          className="inline-flex items-baseline gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60"
+          className="inline-flex items-baseline gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60"
         >
-          <span className="text-[1.4rem] font-bold leading-none tracking-tight">
+          <span className="text-[1.25rem] font-bold leading-none tracking-tight">
             [as]
           </span>
-          <span className="font-mono text-[11px] font-medium uppercase leading-none tracking-[0.22em] text-ink-2">
+          <span className="font-mono text-[10px] font-medium uppercase leading-none tracking-[0.22em] text-ink-2">
             guide
           </span>
         </Link>
-        <div className="flex items-center gap-4 md:gap-6">
+        <div className="flex items-center gap-3 md:gap-5">
           <span
-            className="hidden items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink-2 sm:inline-flex"
+            className="hidden items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-2 sm:inline-flex"
             role="status"
           >
             <span
               aria-hidden="true"
               className={cn(
-                "size-1.5 rounded-[2px]",
+                "size-1.5 rounded-full",
                 status === "loading" && "animate-pulse bg-ink-3",
                 status === "live" && "animate-blink bg-accent",
                 status === "break" && "border border-ink-3",
@@ -76,7 +76,7 @@ const TopBar = memo(function TopBar({
             size="sm"
             onClick={onRefresh}
             disabled={refreshState === "busy"}
-            className="h-8 gap-1.5 px-2.5 font-mono text-[11px] uppercase tracking-[0.1em]"
+            className="h-7 gap-1.5 px-2 font-mono text-[10px] uppercase tracking-[0.1em]"
           >
             <RotateCw
               className={cn("size-3.5", refreshState === "busy" && "animate-spin")}
