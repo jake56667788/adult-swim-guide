@@ -2,14 +2,31 @@ import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
+import { ROOT_DESCRIPTION, ROOT_TITLE, SITE_NAME, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "[as] guide",
-    template: "%s — [as] guide",
+    default: ROOT_TITLE,
+    template: `%s — ${SITE_NAME}`,
   },
-  description:
-    "What's on the Adult Swim 24/7 streams right now, and what's next.",
+  description: ROOT_DESCRIPTION,
+  applicationName: SITE_NAME,
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: ROOT_TITLE,
+    description: ROOT_DESCRIPTION,
+    url: "/",
+  },
+  twitter: { card: "summary", title: ROOT_TITLE, description: ROOT_DESCRIPTION },
+  // Set GOOGLE_SITE_VERIFICATION / BING_SITE_VERIFICATION in Vercel to verify ownership.
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION,
+    other: process.env.BING_SITE_VERIFICATION
+      ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION }
+      : undefined,
+  },
 };
 
 export const viewport: Viewport = {
