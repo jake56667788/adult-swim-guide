@@ -12,7 +12,7 @@ import { fetchCurrent, fetchSchedule, fetchShows, refreshShow } from "@/lib/api"
 import type { CurrentResponse, ScheduleResponse, Show } from "@/lib/api";
 import { loadArt, type ArtMap } from "@/lib/art";
 import { channelColor, channelName, FALLBACK_SHOWS } from "@/lib/meta";
-import TopBar, { type RefreshState, type SignalStatus } from "./TopBar";
+import TopBar, { type RefreshState } from "./TopBar";
 import ChannelRail from "./ChannelRail";
 import OnAir from "./OnAir";
 import Schedule from "./Schedule";
@@ -285,16 +285,10 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
     document.title = np
       ? `${name}: ${np.episodeName}`
       : name
-        ? `${name} on [as] guide`
-        : "[as] guide";
+        ? `${name} on as guide`
+        : "as guide";
   }, [shows, slug, current]);
 
-  const status: SignalStatus =
-    loadingCurrent && !current
-      ? "loading"
-      : current?.now_playing
-        ? "live"
-        : "break";
   const showName =
     shows.find((s) => s.slug === slug)?.name || channelName(slug);
 
@@ -306,7 +300,7 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
       <a href="#schedule-head" className="skip">
         Skip to schedule
       </a>
-      <TopBar status={status} refreshState={refreshState} onRefresh={onRefresh} />
+      <TopBar refreshState={refreshState} onRefresh={onRefresh} />
       <ChannelRail variant="strip" shows={shows} slug={slug} onSelect={goTo} />
       <div className="mx-auto flex w-full max-w-[1440px]">
         <ChannelRail variant="rail" shows={shows} slug={slug} onSelect={goTo} />

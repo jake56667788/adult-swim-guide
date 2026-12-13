@@ -16,7 +16,7 @@ import { code, fmtDate, fmtDay, timeParts } from "@/lib/utils";
 type Row =
   | { type: "day"; ms: number }
   | { type: "gap"; label: string }
-  | { type: "ep"; ep: Episode; first: boolean };
+  | { type: "ep"; ep: Episode };
 
 function buildRows(list: Episode[], filtered: boolean): Row[] {
   const rows: Row[] = [];
@@ -38,7 +38,7 @@ function buildRows(list: Episode[], filtered: boolean): Row[] {
         });
       }
     }
-    rows.push({ type: "ep", ep, first: i === 0 && !filtered });
+    rows.push({ type: "ep", ep });
   });
   return rows;
 }
@@ -77,10 +77,6 @@ const Schedule = memo(function Schedule({
     [episodes, q],
   );
   const rows = useMemo(() => buildRows(list, Boolean(q)), [list, q]);
-  const withArt = useMemo(
-    () => list.some((ep) => thumbFor(art, slug, ep)),
-    [list, art, slug],
-  );
 
   return (
     <section aria-labelledby="schedule-head" className="pb-4 pt-8">
@@ -186,6 +182,7 @@ const Schedule = memo(function Schedule({
             const { ep } = row;
             const t = timeParts(ep.startTime);
             const c = code(ep.seasonNumber, ep.episodeNumber);
+            const img = thumbFor(art, slug, ep);
             return (
               <li
                 key={`${ep.startTime}-${i}`}
@@ -199,7 +196,7 @@ const Schedule = memo(function Schedule({
                     {t.ap}
                   </div>
                 </div>
-                {withArt && <Thumb src={thumbFor(art, slug, ep)} className="aspect-video w-20 rounded" />}
+                {img ? <Thumb src={img} className="aspect-video w-20 rounded" /> : null}
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[13px] font-medium leading-snug">
                     {ep.episodeName}

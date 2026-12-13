@@ -170,6 +170,31 @@ const OnAir = memo(function OnAir({
               <span>Ends {fmtTime(end)}</span>
             </div>
           </div>
+
+          {upNext && (
+            <div className="mt-7 flex min-w-0 items-center gap-3 rounded-lg border border-line p-3">
+              {thumb ? (
+                <Thumb src={thumb} className="aspect-video w-24 rounded" />
+              ) : null}
+              <div className="min-w-0">
+                <p className="text-[10px] uppercase tracking-wider text-ink-3">
+                  Up next · {fmtTime(upNext.startTime)}
+                </p>
+                <p className="mt-1 truncate text-[13px] font-medium leading-snug">
+                  {upNext.episodeName}
+                </p>
+              </div>
+            </div>
+          )}
+
+          <a
+            href={streamUrl(slug)}
+            target="_blank"
+            rel="noopener"
+            className={cn(buttonVariants({ size: "sm" }), "mt-6 self-start")}
+          >
+            Watch live <ArrowUpRight className="size-3.5" />
+          </a>
         </div>
         {poster && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -179,31 +204,6 @@ const OnAir = memo(function OnAir({
             decoding="async"
             className="hidden aspect-[2/3] w-full rounded border border-line object-cover lg:block"
           />
-        )}
-      </div>
-
-      <div className="mt-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <a
-          href={streamUrl(slug)}
-          target="_blank"
-          rel="noopener"
-          className={cn(buttonVariants({ size: "sm" }), "self-start md:self-auto")}
-        >
-          Watch live <ArrowUpRight className="size-3.5" />
-        </a>
-        {upNext && (
-          <div className="flex min-w-0 items-center gap-3 rounded-lg border border-line-strong p-2.5">
-            <div className="shrink-0">
-              <p className="text-[10px] uppercase tracking-wider text-ink-3">Up next</p>
-              <p className="mt-0.5 text-[12px] font-medium tabular-nums">
-                {fmtTime(upNext.startTime)}
-              </p>
-            </div>
-            {thumb && <Thumb src={thumb} className="aspect-video w-20 rounded" />}
-            <div className="min-w-0 text-[12px] font-medium leading-snug">
-              {upNext.episodeName}
-            </div>
-          </div>
         )}
       </div>
     </section>

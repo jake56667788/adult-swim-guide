@@ -29,14 +29,11 @@ function Clock() {
   );
 }
 
-const LABEL = { loading: "Syncing", live: "On air", break: "Break" } as const;
-
 const TopBar = memo(function TopBar({
-  status,
   refreshState,
   onRefresh,
 }: {
-  status: SignalStatus;
+  status?: SignalStatus;
   refreshState: RefreshState;
   onRefresh: () => void;
 }) {
@@ -45,20 +42,11 @@ const TopBar = memo(function TopBar({
       <div className="mx-auto flex h-12 max-w-[1440px] items-center justify-between gap-4 px-4 md:px-5">
         <Link
           href="/"
-          className="inline-flex items-baseline gap-2 rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink/40"
+          className="rounded text-[14px] font-semibold tracking-tight text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink/40"
         >
-          <span className="text-[15px] font-semibold tracking-tight">[as]</span>
-          <span className="text-[11px] uppercase tracking-widest text-ink-3">
-            guide
-          </span>
+          as<span className="font-normal text-ink-3"> guide</span>
         </Link>
         <div className="flex items-center gap-3 md:gap-4">
-          <span
-            className="hidden text-[11px] text-ink-2 sm:inline"
-            role="status"
-          >
-            {LABEL[status]}
-          </span>
           <Clock />
           <Button
             variant="ghost"
