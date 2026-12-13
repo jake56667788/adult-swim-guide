@@ -279,16 +279,6 @@ export default function GuideApp({ initialSlug }: { initialSlug?: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  useEffect(() => {
-    const name = shows.find((s) => s.slug === slug)?.name || channelName(slug);
-    const np = current?.now_playing;
-    document.title = np
-      ? `${name}: ${np.episodeName}`
-      : name
-        ? `${name} on as guide`
-        : "as guide";
-  }, [shows, slug, current]);
-
   const showName =
     shows.find((s) => s.slug === slug)?.name || channelName(slug);
 
