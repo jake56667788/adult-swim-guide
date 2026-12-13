@@ -2,18 +2,14 @@ import Link from "next/link";
 import { CHANNEL_NAMES } from "@/lib/meta";
 import { ROOT_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
-const codeCls =
-  "break-all rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[12px] text-ink";
 const linkCls =
   "text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink";
 const h3Cls = "mt-8 text-[13px] font-medium text-ink";
 
-// Server-rendered, crawlable text: what the site is, the XMLTV URLs, setup
-// steps and links to every channel. Search engines read this without JS.
+// Server-rendered, crawlable text: what the site is, setup steps and links to
+// every channel. Search engines read this without JS.
 export default function About({ slug }: { slug?: string }) {
   const name = slug ? CHANNEL_NAMES[slug] : undefined;
-  const allUrl = `${SITE_URL}/epg.xml`;
-  const oneUrl = name && slug ? `${SITE_URL}/epg/${slug}.xml` : null;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -51,23 +47,13 @@ export default function About({ slug }: { slug?: string }) {
         streams play on adultswim.com.
       </p>
 
-      <h3 className={h3Cls}>XMLTV guide URLs</h3>
-      <ul className="mt-3 grid gap-3">
-        <li>
-          All channels: <code className={codeCls}>{allUrl}</code>
-        </li>
-        {oneUrl && (
-          <li>
-            {name} only: <code className={codeCls}>{oneUrl}</code>
-          </li>
-        )}
-      </ul>
-
       <h3 className={h3Cls}>Add the guide to Jellyfin</h3>
       <ol className="mt-3 max-w-[68ch] list-decimal space-y-1.5 pl-5">
         <li>Open the Jellyfin Dashboard and go to Live TV.</li>
         <li>Under TV Guide Data Providers, add a provider and choose XMLTV.</li>
-        <li>Paste one of the XMLTV URLs above and save.</li>
+        <li>
+          Paste an XMLTV URL from the DVR / XMLTV feeds section above and save.
+        </li>
         <li>Refresh guide data. Menu names can differ slightly between versions.</li>
       </ol>
 
@@ -84,7 +70,8 @@ export default function About({ slug }: { slug?: string }) {
         </li>
         <li>
           Click the link asking whether you have an XMLTV guide, choose a
-          language, and paste one of the XMLTV URLs above.
+          language, and paste an XMLTV URL from the DVR / XMLTV feeds section
+          above.
         </li>
         <li>Name the guide, review the channel mapping and finish.</li>
       </ol>
