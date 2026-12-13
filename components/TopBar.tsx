@@ -19,7 +19,7 @@ function Clock() {
   return (
     <time
       dateTime={now?.toISOString()}
-      className="hidden font-mono text-[12px] font-medium tabular-nums text-ink-2 sm:block"
+      className="hidden text-[12px] tabular-nums text-ink-2 sm:block"
       aria-hidden="true"
     >
       {now
@@ -29,7 +29,7 @@ function Clock() {
   );
 }
 
-const LABEL = { loading: "Syncing", live: "On air", break: "On a break" } as const;
+const LABEL = { loading: "Syncing", live: "On air", break: "Break" } as const;
 
 const TopBar = memo(function TopBar({
   status,
@@ -41,22 +41,20 @@ const TopBar = memo(function TopBar({
   onRefresh: () => void;
 }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur-md">
-      <div className="mx-auto flex h-12 max-w-[1440px] items-center justify-between gap-4 px-4 md:px-6">
+    <header className="sticky top-0 z-30 border-b border-line bg-bg">
+      <div className="mx-auto flex h-12 max-w-[1440px] items-center justify-between gap-4 px-4 md:px-5">
         <Link
           href="/"
-          className="inline-flex items-baseline gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60"
+          className="inline-flex items-baseline gap-2 rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink/40"
         >
-          <span className="text-[1.25rem] font-bold leading-none tracking-tight">
-            [as]
-          </span>
-          <span className="font-mono text-[10px] font-medium uppercase leading-none tracking-[0.22em] text-ink-2">
+          <span className="text-[15px] font-semibold tracking-tight">[as]</span>
+          <span className="text-[11px] uppercase tracking-widest text-ink-3">
             guide
           </span>
         </Link>
-        <div className="flex items-center gap-3 md:gap-5">
+        <div className="flex items-center gap-3 md:gap-4">
           <span
-            className="hidden items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-2 sm:inline-flex"
+            className="hidden items-center gap-2 text-[11px] text-ink-2 sm:inline-flex"
             role="status"
           >
             <span
@@ -76,7 +74,7 @@ const TopBar = memo(function TopBar({
             size="sm"
             onClick={onRefresh}
             disabled={refreshState === "busy"}
-            className="h-7 gap-1.5 px-2 font-mono text-[10px] uppercase tracking-[0.1em]"
+            className="h-7 gap-1.5 px-2 text-[11px]"
           >
             <RotateCw
               className={cn("size-3.5", refreshState === "busy" && "animate-spin")}

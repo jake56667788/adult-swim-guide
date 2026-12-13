@@ -1,16 +1,16 @@
 @import "tailwindcss";
 
-/* ─── Design tokens: colder, denser, closer to dashboard UIs ─────────── */
+/* Cold, flat, almost no decoration — closer to MailNode / Milo & Iris */
 
 @theme {
   --color-bg: #0a0a0a;
   --color-surface: #111111;
-  --color-surface-2: #1a1a1a;
-  --color-line: #1f1f1f;
-  --color-line-strong: #2a2a2a;
-  --color-ink: #e8e8e8;
-  --color-ink-2: #9a9a9a;
-  --color-ink-3: #5c5c5c;
+  --color-surface-2: #1c1c1c;
+  --color-line: #1a1a1a;
+  --color-line-strong: #262626;
+  --color-ink: #e5e5e5;
+  --color-ink-2: #888888;
+  --color-ink-3: #555555;
   --animate-blink: blink 2s steps(1, end) infinite;
 }
 
@@ -26,24 +26,16 @@
 }
 
 @keyframes blink {
-  50% {
-    opacity: 0.25;
-  }
+  50% { opacity: 0.25; }
 }
 
 @keyframes shimmer {
-  from {
-    background-position: 200% 0;
-  }
-  to {
-    background-position: -200% 0;
-  }
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
 }
 
-/* ─── Base ──────────────────────────────────────────────────────────────── */
-
 html {
-  scroll-padding-top: 4.5rem;
+  scroll-padding-top: 3.5rem;
 }
 
 body {
@@ -51,23 +43,23 @@ body {
 }
 
 ::selection {
-  background: var(--accent);
-  color: #000;
+  background: #333;
+  color: #fff;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #2a2a2a transparent;
+  scrollbar-color: #222 transparent;
 }
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2a2a2a;
+  background: #222;
   border-radius: 3px;
 }
 
@@ -83,10 +75,10 @@ body {
   top: 8px;
   left: 8px;
   z-index: 100;
-  padding: 10px 14px;
-  background: #e8e8e8;
+  padding: 8px 12px;
+  background: #e5e5e5;
   color: #000;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   border-radius: 6px;
   transform: translateY(-200%);
@@ -96,19 +88,15 @@ body {
   transform: none;
 }
 
-/* ─── Skeleton shimmer ──────────────────────────────────────────────────── */
-
 .skeleton {
-  background: linear-gradient(100deg, #111111 40%, #1f1f1f 50%, #111111 60%);
+  background: linear-gradient(100deg, #111 40%, #1c1c1c 50%, #111 60%);
   background-size: 200% 100%;
   animation: shimmer 1.5s linear infinite;
 }
 
-/* ─── Channel change: an old set warming up ─────────────────────────────── */
-
 @media (prefers-reduced-motion: no-preference) {
   .tune-in {
-    animation: tune-in 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation: tune-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
 }
 @keyframes tune-in {
@@ -119,10 +107,8 @@ body {
   45% {
     clip-path: inset(0 0 0 0);
     opacity: 1;
-    filter: brightness(1.5);
   }
   100% {
     clip-path: inset(0 0 0 0);
-    filter: none;
   }
 }

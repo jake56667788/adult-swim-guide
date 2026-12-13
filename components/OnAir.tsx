@@ -27,7 +27,6 @@ type Props = {
 const streamUrl = (slug: string) =>
   `https://www.adultswim.com/streams/${encodeURIComponent(slug)}`;
 
-// The on-now hero, the bumper (break) state, loading and error states.
 const OnAir = memo(function OnAir({
   slug,
   showName,
@@ -42,17 +41,18 @@ const OnAir = memo(function OnAir({
   now,
 }: Props) {
   const chLine = (
-    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink-2">
-      <span className="text-ink">Ch {String(chIndex + 1).padStart(2, "0")}</span>
-      <span>{showName}</span>
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-2">
+      <span className="text-ink">{showName}</span>
+      <span className="text-ink-3">·</span>
+      <span className="text-ink-3">Ch {String(chIndex + 1).padStart(2, "0")}</span>
     </p>
   );
 
   if (error && !current) {
     return (
-      <section aria-label="On now" className="border-b border-line py-16 text-center">
-        <p className="text-[14px] text-ink-2">Couldn&rsquo;t load this channel.</p>
-        <Button variant="secondary" size="sm" className="mt-4" onClick={onRetry}>
+      <section aria-label="On now" className="border-b border-line py-14 text-center">
+        <p className="text-[13px] text-ink-2">Couldn&rsquo;t load this channel.</p>
+        <Button variant="secondary" size="sm" className="mt-3" onClick={onRetry}>
           Try again
         </Button>
       </section>
@@ -61,17 +61,12 @@ const OnAir = memo(function OnAir({
 
   if (loading && !current) {
     return (
-      <section aria-label="On now" className="border-b border-line pb-10 pt-8">
+      <section aria-label="On now" className="border-b border-line pb-8 pt-7">
         {chLine}
-        <Skeleton className="mt-10 h-3.5 w-16" />
-        <Skeleton className="mt-4 h-16 w-full max-w-xl" />
-        <Skeleton className="mt-5 h-4 w-72" />
-        <Skeleton className="mt-6 h-4 w-full max-w-lg" />
-        <Skeleton className="mt-10 h-0.5 w-full max-w-xl" />
-        <div className="mt-3 flex max-w-xl justify-between">
-          <Skeleton className="h-3 w-24" />
-          <Skeleton className="h-3 w-24" />
-        </div>
+        <Skeleton className="mt-8 h-3 w-14" />
+        <Skeleton className="mt-3 h-12 w-full max-w-lg" />
+        <Skeleton className="mt-4 h-3.5 w-64" />
+        <Skeleton className="mt-5 h-3.5 w-full max-w-md" />
       </section>
     );
   }
@@ -79,52 +74,44 @@ const OnAir = memo(function OnAir({
   const np = current?.now_playing;
 
   if (!np) {
-    // Bumper: nothing on air right now
     const up = schedule.find((e) => e.startTime > (now ?? Date.now())) ?? null;
     const mins = up && now ? Math.ceil((up.startTime - now) / 60000) : null;
     return (
       <section
         key={`bump-${slug}`}
         aria-label="On now"
-        className="tune-in border-b border-line pb-12 pt-8"
+        className="tune-in border-b border-line pb-10 pt-7"
       >
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {chLine}
-          <span className="inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink-2">
-            <span
-              aria-hidden="true"
-              className="size-1.5 rounded-[2px] border border-ink-3"
-            />
-            On a break
+          <span className="inline-flex items-center gap-2 text-[11px] text-ink-2">
+            <span aria-hidden="true" className="size-1.5 rounded-full border border-ink-3" />
+            Break
           </span>
         </div>
-        <p className="mt-10 max-w-[22ch] text-balance text-[clamp(2rem,5vw,3.25rem)] font-semibold leading-[1.04] tracking-tight">
+        <p className="mt-8 max-w-[20ch] text-balance text-[clamp(1.75rem,4.5vw,2.75rem)] font-semibold leading-[1.05] tracking-tight">
           {bump}
         </p>
         {up ? (
-          <p className="mt-6 max-w-[52ch] text-[14px] leading-relaxed text-ink-2">
-            Back at{" "}
-            <span className="font-mono font-medium text-ink">
-              {fmtTime(up.startTime)}
-            </span>{" "}
-            with <span className="font-medium text-ink">{up.episodeName}</span>
+          <p className="mt-5 max-w-[48ch] text-[13px] leading-relaxed text-ink-2">
+            Back at <span className="text-ink">{fmtTime(up.startTime)}</span> with{" "}
+            <span className="text-ink">{up.episodeName}</span>
             {mins !== null && mins > 0 && (
-              <span className="font-mono text-ink-3"> (in {minsWord(mins)})</span>
+              <span className="text-ink-3"> (in {minsWord(mins)})</span>
             )}
           </p>
         ) : (
-          <p className="mt-6 text-[14px] text-ink-2">
-            Nothing is scheduled on this channel right now.
+          <p className="mt-5 text-[13px] text-ink-2">
+            Nothing scheduled right now.
           </p>
         )}
         <a
           href={streamUrl(slug)}
           target="_blank"
           rel="noopener"
-          className={cn(buttonVariants(), "mt-8 self-start")}
+          className={cn(buttonVariants({ size: "sm" }), "mt-6 self-start")}
         >
-          Watch live <ArrowUpRight />
-          <span className="sr-only">(opens adultswim.com in a new tab)</span>
+          Watch live <ArrowUpRight className="size-3.5" />
         </a>
       </section>
     );
@@ -147,56 +134,47 @@ const OnAir = memo(function OnAir({
       key={slug}
       aria-label="On now"
       aria-busy={loading}
-      className="tune-in border-b border-line pb-10 pt-8"
+      className="tune-in border-b border-line pb-8 pt-7"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         {chLine}
-        <span className="inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink">
-          <span
-            aria-hidden="true"
-            className="size-1.5 animate-blink rounded-[2px] bg-accent"
-          />
+        <span className="inline-flex items-center gap-2 text-[11px] text-ink">
+          <span aria-hidden="true" className="size-1.5 animate-blink rounded-full bg-accent" />
           On air
         </span>
       </div>
 
       <div
         className={cn(
-          "mt-8 grid gap-10",
-          poster && "lg:grid-cols-[minmax(0,1fr)_180px]",
+          "mt-7 grid gap-8",
+          poster && "lg:grid-cols-[minmax(0,1fr)_160px]",
         )}
       >
         <div className="min-w-0">
-          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-ink-3">
-            On now
-          </p>
-          <h1 className="mt-3 text-balance text-[clamp(2.25rem,5.5vw,3.75rem)] font-semibold leading-[0.98] tracking-tight">
+          <p className="text-[11px] uppercase tracking-wider text-ink-3">On now</p>
+          <h1 className="mt-2 text-balance text-[clamp(1.85rem,4.5vw,2.85rem)] font-semibold leading-[1.02] tracking-tight">
             {np.episodeName}
           </h1>
-          <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[13px] tabular-nums text-ink-2">
+          <p className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] tabular-nums text-ink-2">
             <span className="text-ink">
               {fmtTime(start)} – {fmtTime(end)}
             </span>
             {c && (
               <>
-                <span aria-hidden="true" className="text-ink-3">
-                  ·
-                </span>
+                <span aria-hidden="true" className="text-ink-3">·</span>
                 <span>{c}</span>
               </>
             )}
-            <span aria-hidden="true" className="text-ink-3">
-              ·
-            </span>
+            <span aria-hidden="true" className="text-ink-3">·</span>
             <span>{np.duration} min</span>
           </p>
           {hasDesc && (
-            <p className="mt-5 max-w-[62ch] text-[14px] leading-relaxed text-ink-2">
+            <p className="mt-4 max-w-[58ch] text-[13px] leading-relaxed text-ink-2">
               {np.description}
             </p>
           )}
 
-          <div className="mt-8 max-w-xl">
+          <div className="mt-6 max-w-md">
             <div
               className="h-0.5 w-full overflow-hidden rounded-full bg-surface-2"
               role="progressbar"
@@ -213,10 +191,8 @@ const OnAir = memo(function OnAir({
                 style={{ transform: `scaleX(${(pct / 100).toFixed(4)})` }}
               />
             </div>
-            <div className="mt-2.5 flex justify-between font-mono text-[11px] tabular-nums text-ink-3">
-              <span className="text-ink-2">
-                {minsLeft > 0 ? `${minsLeft} min left` : "Wrapping up"}
-              </span>
+            <div className="mt-2 flex justify-between text-[11px] tabular-nums text-ink-3">
+              <span>{minsLeft > 0 ? `${minsLeft} min left` : "Wrapping up"}</span>
               <span>Ends {fmtTime(end)}</span>
             </div>
           </div>
@@ -227,33 +203,30 @@ const OnAir = memo(function OnAir({
             src={poster}
             alt=""
             decoding="async"
-            className="hidden aspect-[2/3] w-full rounded-md border border-line object-cover lg:block"
+            className="hidden aspect-[2/3] w-full rounded border border-line object-cover lg:block"
           />
         )}
       </div>
 
-      <div className="mt-10 flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+      <div className="mt-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <a
           href={streamUrl(slug)}
           target="_blank"
           rel="noopener"
-          className={cn(buttonVariants(), "self-start md:self-auto")}
+          className={cn(buttonVariants({ size: "sm" }), "self-start md:self-auto")}
         >
-          Watch live <ArrowUpRight />
-          <span className="sr-only">(opens adultswim.com in a new tab)</span>
+          Watch live <ArrowUpRight className="size-3.5" />
         </a>
         {upNext && (
-          <div className="flex min-w-0 items-center gap-4 rounded-md border border-line-strong p-3">
+          <div className="flex min-w-0 items-center gap-3 rounded-lg border border-line-strong p-2.5">
             <div className="shrink-0">
-              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-ink-3">
-                Up next
-              </p>
-              <p className="mt-1 font-mono text-[13px] font-medium tabular-nums">
+              <p className="text-[10px] uppercase tracking-wider text-ink-3">Up next</p>
+              <p className="mt-0.5 text-[12px] font-medium tabular-nums">
                 {fmtTime(upNext.startTime)}
               </p>
             </div>
-            {thumb && <Thumb src={thumb} className="aspect-video w-24" />}
-            <div className="min-w-0 text-[13px] font-medium leading-snug">
+            {thumb && <Thumb src={thumb} className="aspect-video w-20 rounded" />}
+            <div className="min-w-0 text-[12px] font-medium leading-snug">
               {upNext.episodeName}
             </div>
           </div>
