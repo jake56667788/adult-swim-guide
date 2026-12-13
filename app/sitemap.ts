@@ -1,0 +1,18 @@
+import type { MetadataRoute } from "next";
+import { CHANNEL_NAMES } from "@/lib/meta";
+import { SITE_URL } from "@/lib/site";
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  return [
+    {
+      url: `${SITE_URL}/`,
+      changeFrequency: "daily",
+      priority: 1,
+    },
+    ...Object.keys(CHANNEL_NAMES).map((slug) => ({
+      url: `${SITE_URL}/${slug}`,
+      changeFrequency: "daily" as const,
+      priority: 0.8,
+    })),
+  ];
+}
