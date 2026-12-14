@@ -2,7 +2,7 @@
 
 A live program guide ("[as] guide") for all **13 Adult Swim 24/7 stream channels** — plus free **XMLTV EPG feeds** you can plug into Plex, Jellyfin, or any IPTV / DVR software.
 
-**Live site:** <https://adult-swim-epg-v2.vercel.app>
+**Live site:** <https://adult-swim-guide.vercel.app>
 
 > **Disclaimer:** this is an unofficial fan project. It is not affiliated with or endorsed by Adult Swim, Williams Street, or Warner Bros. Discovery. It does not host or stream any video — schedule data is read from the public adultswim.com stream pages, and episode metadata comes from [TVMaze](https://www.tvmaze.com).
 
@@ -37,8 +37,8 @@ A live program guide ("[as] guide") for all **13 Adult Swim 24/7 stream channels
 
 All feeds are served with permissive CORS headers.
 
-- **All channels in one guide:** `https://adult-swim-epg-v2.vercel.app/epg.xml`
-- **Single channel:** `https://adult-swim-epg-v2.vercel.app/epg/{slug}.xml` — see the table above for slugs.
+- **All channels in one guide:** `https://adult-swim-guide.vercel.app/epg.xml`
+- **Single channel:** `https://adult-swim-guide.vercel.app/epg/{slug}.xml` — see the table above for slugs.
 
 Each programme entry includes:
 
@@ -63,7 +63,7 @@ Each programme entry includes:
 Example:
 
 ```sh
-curl "https://adult-swim-epg-v2.vercel.app/api/current?show=rick-and-morty"
+curl "https://adult-swim-guide.vercel.app/api/current?show=rick-and-morty"
 ```
 
 ## How the data works
@@ -154,7 +154,7 @@ Alternatively, `vercel dev` runs the whole hybrid project (Next.js + Python func
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | No | Canonical site URL used for metadata and the sitemap. Falls back to `VERCEL_PROJECT_PRODUCTION_URL`, then `https://adult-swim-epg-v2.vercel.app` |
+| `NEXT_PUBLIC_SITE_URL` | No | Canonical site URL used for metadata and the sitemap. Falls back to `VERCEL_PROJECT_PRODUCTION_URL`, then `https://adult-swim-guide.vercel.app` |
 | `API_PROXY_ORIGIN` | Local dev only | Points `/api` rewrites at a locally running Python handler (e.g. `http://127.0.0.1:3101`). Leave unset in production so `/api` hits the Vercel Python function |
 | `VERCEL_PROJECT_PRODUCTION_URL` | No | Set automatically by Vercel |
 
