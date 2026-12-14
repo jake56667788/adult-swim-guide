@@ -100,7 +100,9 @@ const OnAir = memo(function OnAir({
   const start = np.startTime;
   const end = start + np.duration * 60000;
   const t = now ?? Date.now();
-  const pct = Math.min(100, Math.max(0, ((t - start) / (end - start)) * 100));
+  // Guard against zero-length entries so the progress ratio never divides by zero.
+  const span = Math.max(1, end - start);
+  const pct = Math.min(100, Math.max(0, ((t - start) / span) * 100));
   const minsLeft = Math.max(0, Math.ceil((end - t) / 60000));
   const poster = current?.poster || artPoster(art, slug);
   const hasDesc =
@@ -131,15 +133,15 @@ const OnAir = memo(function OnAir({
           </h1>
           <p className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] tabular-nums text-ink-2">
             <span className="text-ink">
-              {fmtTime(start)} – {fmtTime(end)}
+              {fmtTime(start)} &ndash; {fmtTime(end)}
             </span>
             {c && (
               <>
-                <span aria-hidden="true" className="text-ink-3">·</span>
+                <span aria-hidden="true" className="text-ink-3">&middot;</span>
                 <span>{c}</span>
               </>
             )}
-            <span aria-hidden="true" className="text-ink-3">·</span>
+            <span aria-hidden="true" className="text-ink-3">&middot;</span>
             <span>{np.duration} min</span>
           </p>
           {hasDesc && (
@@ -178,7 +180,7 @@ const OnAir = memo(function OnAir({
               ) : null}
               <div className="min-w-0">
                 <p className="text-[10px] uppercase tracking-wider text-ink-3">
-                  Up next · {fmtTime(upNext.startTime)}
+                  Up next &middot; {fmtTime(upNext.startTime)}
                 </p>
                 <p className="mt-1 truncate text-[13px] font-medium leading-snug">
                   {upNext.episodeName}
