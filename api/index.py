@@ -5,9 +5,9 @@ Supports 13 Adult Swim 24/7 marathon streams with Plex-compatible XMLTV output.
 
 import json
 import os
-import random
 import re
-from datetime import datetime, timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
 from xml.dom import minidom
@@ -244,26 +244,41 @@ def fetch_tvmaze_data(slug):
         return False
 
 
+def needs_refresh(slug):
+    """True when a show has no schedule, or its schedule is older than 30 minutes."""
+    show_schedule = schedule_data.get(slug, {})
+    last_updated = show_schedule.get("last_updated")
+    if not show_schedule.get("schedule") or last_updated is None:
+        return True
+    return (datetime.now() - last_updated).total_seconds() > 1800
+
+
 def ensure_data(slug=None):
     """Ensure schedule and metadata are loaded for given show(s)."""
     slugs = [slug] if slug else list(SHOWS.keys())
 
     for s in slugs:
-        show_schedule = schedule_data.get(s, {})
-        has_schedule = bool(show_schedule.get("schedule"))
-        last_updated = show_schedule.get("last_updated")
-
-        if not has_schedule or last_updated is None:
+        if needs_refresh(s):
             fetch_schedule_from_adult_swim(s)
             fetch_tvmaze_data(s)
-        elif (datetime.now() - last_updated).total_seconds() > 1800:
-            fetch_schedule_from_adult_swim(s)
+        elif s not in episode_descriptions and SHOWS.get(s, {}).get("tvmaze_id"):
+            # Schedule is fresh, but TVMaze metadata never loaded (e.g. a
+            # transient failure on the very first request) — retry it.
+            fetch_tvmaze_data(s)
 
 
 def ensure_all_data():
-    """Load data for all shows."""
-    for slug in SHOWS:
-        ensure_data(slug)
+    """Load data for every show that needs it, in parallel.
+
+    Sequentially fetching 13 schedules plus metadata can exceed the serverless
+    function time limit on a cold start; fetching in parallel keeps /epg.xml
+    responsive.
+    """
+    stale = [slug for slug in SHOWS if needs_refresh(slug)]
+    if not stale:
+        return
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(pool.map(ensure_data, stale))
 
 
 # ─── Episode Helpers ──────────────────────────────────────────────────────────
@@ -367,6 +382,14 @@ BREAK_QUOTES = [
 # ─── XMLTV EPG Generation ────────────────────────────────────────────────────
 
 
+def xmltv_time(dt):
+    """Format a datetime as an XMLTV timestamp, always in UTC with an explicit
+    offset. Naive timestamps only worked because the server ran in UTC; the
+    trailing ' +0000' is part of the XMLTV time format and makes the feed
+    correct regardless of the host timezone."""
+    return dt.strftime("%Y%m%d%H%M%S %z")
+
+
 def generate_epg_xml(slugs=None):
     """Generate XMLTV format EPG with poster icons for Plex compatibility."""
     if slugs is None:
@@ -402,7 +425,6 @@ def generate_epg_xml(slugs=None):
 
         show_schedule = schedule_data.get(slug, {}).get("schedule", [])
         descs = episode_descriptions.get(slug, {})
-        imgs = episode_images.get(slug, {})
         lookups = episode_lookups.get(slug, {})
         poster = show_posters.get(slug, "")
         quote_index = 0
@@ -411,7 +433,8 @@ def generate_epg_xml(slugs=None):
         for i, episode in enumerate(show_schedule):
             start_ms = episode.get("startTime", 0)
             duration_sec = episode.get("duration", 0)
-            start_dt = datetime.fromtimestamp(start_ms / 1000)
+            # UTC-aware timestamp so the XMLTV output is correct on any host.
+            start_dt = datetime.fromtimestamp(start_ms / 1000, tz=timezone.utc)
             end_dt = start_dt + timedelta(seconds=duration_sec)
 
             # Check for gap → add break programme
@@ -423,8 +446,8 @@ def generate_epg_xml(slugs=None):
 
                     break_prog = SubElement(tv, "programme")
                     break_prog.set("channel", show["channel_id"])
-                    break_prog.set("start", prev_end_time.strftime("%Y%m%d%H%M%S"))
-                    break_prog.set("stop", start_dt.strftime("%Y%m%d%H%M%S"))
+                    break_prog.set("start", xmltv_time(prev_end_time))
+                    break_prog.set("stop", xmltv_time(start_dt))
 
                     break_title = SubElement(break_prog, "title")
                     break_title.set("lang", "en")
@@ -441,8 +464,8 @@ def generate_epg_xml(slugs=None):
             # Add episode programme
             programme = SubElement(tv, "programme")
             programme.set("channel", show["channel_id"])
-            programme.set("start", start_dt.strftime("%Y%m%d%H%M%S"))
-            programme.set("stop", end_dt.strftime("%Y%m%d%H%M%S"))
+            programme.set("start", xmltv_time(start_dt))
+            programme.set("stop", xmltv_time(end_dt))
 
             episode_name = episode.get("episodeName", "Unknown")
 
@@ -494,20 +517,7 @@ def generate_epg_xml(slugs=None):
     return xml_str
 
 
-# ─── Static Files & Templates ────────────────────────────────────────────────
-
-
-def get_html_template():
-    template_path = os.path.join(
-        os.path.dirname(os.path.dirname(__file__)), "templates", "index.html"
-    )
-    try:
-        with open(template_path, "r", encoding="utf-8") as f:
-            return f.read()
-    except:
-        return (
-            "<html><body><h1>Adult Swim EPG</h1><p>Template not found</p></body></html>"
-        )
+# ─── Static Files ─────────────────────────────────────────────────────────────
 
 
 def get_static_file(filename):
@@ -670,12 +680,14 @@ class handler(BaseHTTPRequestHandler):
                 success = fetch_schedule_from_adult_swim(slug)
                 fetch_tvmaze_data(slug)
             else:
-                # Refresh all
-                success = True
-                for s in SHOWS:
-                    if not fetch_schedule_from_adult_swim(s):
-                        success = False
-                    fetch_tvmaze_data(s)
+                # Refresh every show in parallel — fetching 13 streams
+                # sequentially can exceed the function time limit.
+                with ThreadPoolExecutor(max_workers=6) as pool:
+                    results = list(
+                        pool.map(fetch_schedule_from_adult_swim, SHOWS.keys())
+                    )
+                    list(pool.map(fetch_tvmaze_data, SHOWS.keys()))
+                success = all(results)
 
             response = {
                 "success": success,
@@ -753,11 +765,12 @@ class handler(BaseHTTPRequestHandler):
                 )
                 return
 
-        # ── Home page ──
-        html = get_html_template()
-
-        self.send_response(200)
-        self.send_header("Content-Type", "text/html")
+        # ── Unknown path ──
+        # Previously this returned HTTP 200 with a "Template not found" HTML
+        # page (left over from the v1 Flask setup, which referenced templates/
+        # and static/ directories that don't exist in this repo).
+        self.send_response(404)
+        self.send_header("Content-Type", "application/json")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
-        self.wfile.write(html.encode())
+        self.wfile.write(json.dumps({"error": "Not found"}).encode())
