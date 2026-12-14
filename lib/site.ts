@@ -5,7 +5,7 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ||
   (process.env.VERCEL_PROJECT_PRODUCTION_URL
     ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : "https://adult-swim-epg-v2.vercel.app")
+    : "https://adult-swim-guide.vercel.app")
 ).replace(/\/$/, "");
 
 export const SITE_NAME = "[as] guide";
