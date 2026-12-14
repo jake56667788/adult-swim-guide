@@ -1,4 +1,4 @@
-# Adult Swim EPG v2
+# Adult Swim Guide
 
 A live program guide ("[as] guide") for all **13 Adult Swim 24/7 stream channels** — plus free **XMLTV EPG feeds** you can plug into Plex, Jellyfin, or any IPTV / DVR software.
 
@@ -123,8 +123,8 @@ Reference: [Using an XMLTV guide (Plex support)](https://support.plex.tv/article
 Prerequisites: **Node.js 20+**, **Python 3.9+**.
 
 ```sh
-git clone https://github.com/jake56667788/adult-swim-epg-v2.git
-cd adult-swim-epg-v2
+git clone https://github.com/jake56667788/adult-swim-guide.git
+cd adult-swim-guide
 npm install
 npm run dev
 ```
