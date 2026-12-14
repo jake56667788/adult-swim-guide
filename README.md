@@ -1,7 +1,5 @@
 # Adult Swim EPG v2
 
-![Next.js 15](https://img.shields.io/badge/Next.js-15-black) ![React 19](https://img.shields.io/badge/React-19-61dafb) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6) ![Python](https://img.shields.io/badge/Python-3.9%2B-3776ab) ![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-38bdf8)
-
 A live program guide ("[as] guide") for all **13 Adult Swim 24/7 stream channels** — plus free **XMLTV EPG feeds** you can plug into Plex, Jellyfin, or any IPTV / DVR software.
 
 **Live site:** <https://adult-swim-epg-v2.vercel.app>
