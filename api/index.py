@@ -521,13 +521,25 @@ def generate_epg_xml(slugs=None):
 
 
 def get_static_file(filename):
+    """Read a text asset from the project's static/ directory.
+
+    The filename comes straight from the request URL and is validated
+    strictly before it is joined onto the static root. os.path.join()
+    passes absolute paths through unchanged (an extra "/" right after the
+    prefix turns the rest of the URL into an absolute path) and ".."
+    segments climb out of static/, so without this check a request such as
+    /static//proc/self/environ could read and serve arbitrary server files
+    — including the function's environment variables.
+    """
+    if not filename or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", filename):
+        return None
     static_path = os.path.join(
         os.path.dirname(os.path.dirname(__file__)), "static", filename
     )
     try:
         with open(static_path, "r", encoding="utf-8") as f:
             return f.read()
-    except:
+    except Exception:
         return None
 
 
@@ -544,7 +556,9 @@ class handler(BaseHTTPRequestHandler):
 
         # ── Static files ──
         if path.startswith("/static/"):
-            filename = path.replace("/static/", "")
+            # Slice the prefix off once; str.replace() would also rewrite any
+            # later "/static/" occurring inside the requested filename.
+            filename = path[len("/static/"):]
             content = get_static_file(filename)
             if content:
                 if filename.endswith(".css"):
