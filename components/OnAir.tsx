@@ -8,6 +8,7 @@ import { Thumb } from "./Thumb";
 import type { ArtMap } from "@/lib/art";
 import { artPoster, thumbFor } from "@/lib/art";
 import type { CurrentResponse, Episode } from "@/lib/api";
+import { useTimeZone } from "@/lib/tz";
 import { cn, code, fmtTime, minsWord } from "@/lib/utils";
 
 type Props = {
@@ -36,6 +37,8 @@ const OnAir = memo(function OnAir({
   onRetry,
   now,
 }: Props) {
+  const { timeZone: tz } = useTimeZone();
+
   if (error && !current) {
     return (
       <section aria-label="On now" className="border-b border-line py-14 text-center">
@@ -74,7 +77,7 @@ const OnAir = memo(function OnAir({
         <p className="mt-6 text-[13px] text-ink-2">On a break</p>
         {up ? (
           <p className="mt-4 max-w-[48ch] text-[13px] leading-relaxed text-ink-2">
-            Back at <span className="text-ink">{fmtTime(up.startTime)}</span> with{" "}
+            Back at <span className="text-ink">{fmtTime(up.startTime, tz)}</span> with{" "}
             <span className="text-ink">{up.episodeName}</span>
             {mins !== null && mins > 0 && (
               <span className="text-ink-3"> (in {minsWord(mins)})</span>
@@ -133,7 +136,7 @@ const OnAir = memo(function OnAir({
           </h1>
           <p className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] tabular-nums text-ink-2">
             <span className="text-ink">
-              {fmtTime(start)} &ndash; {fmtTime(end)}
+              {fmtTime(start, tz)} &ndash; {fmtTime(end, tz)}
             </span>
             {c && (
               <>
@@ -169,7 +172,7 @@ const OnAir = memo(function OnAir({
             </div>
             <div className="mt-2 flex justify-between text-[11px] tabular-nums text-ink-3">
               <span>{minsLeft > 0 ? `${minsLeft} min left` : "Wrapping up"}</span>
-              <span>Ends {fmtTime(end)}</span>
+              <span>Ends {fmtTime(end, tz)}</span>
             </div>
           </div>
 
@@ -180,7 +183,7 @@ const OnAir = memo(function OnAir({
               ) : null}
               <div className="min-w-0">
                 <p className="text-[10px] uppercase tracking-wider text-ink-3">
-                  Up next &middot; {fmtTime(upNext.startTime)}
+                  Up next &middot; {fmtTime(upNext.startTime, tz)}
                 </p>
                 <p className="mt-1 truncate text-[13px] font-medium leading-snug">
                   {upNext.episodeName}
