@@ -5,11 +5,13 @@ import Link from "next/link";
 import { RotateCw } from "lucide-react";
 import { Button } from "./ui/button";
 import { cn } from "@/lib/utils";
+import { DEVICE_TZ, TIMEZONES, useTimeZone } from "@/lib/tz";
 
 export type SignalStatus = "loading" | "live" | "break";
 export type RefreshState = "idle" | "busy" | "done" | "failed";
 
 function Clock() {
+  const { timeZone } = useTimeZone();
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
     setNow(new Date());
@@ -23,9 +25,37 @@ function Clock() {
       aria-hidden="true"
     >
       {now
-        ? now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+        ? now.toLocaleTimeString([], {
+            hour: "numeric",
+            minute: "2-digit",
+            timeZone,
+          })
         : "--:--"}
     </time>
+  );
+}
+
+function ZonePicker() {
+  const { choice, setChoice } = useTimeZone();
+  return (
+    <>
+      <label htmlFor="tz" className="sr-only">
+        Time zone
+      </label>
+      <select
+        id="tz"
+        value={choice}
+        onChange={(e) => setChoice(e.target.value)}
+        className="h-7 max-w-[9.5rem] rounded border border-line bg-bg px-1.5 text-[11px] text-ink-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink/40"
+      >
+        {TIMEZONES.map((z) => (
+          <option key={z.value} value={z.value}>
+            {z.label}
+          </option>
+        ))}
+        <option value={DEVICE_TZ}>Device time</option>
+      </select>
+    </>
   );
 }
 
@@ -48,6 +78,7 @@ const TopBar = memo(function TopBar({
         </Link>
         <div className="flex items-center gap-3 md:gap-4">
           <Clock />
+          <ZonePicker />
           <Button
             variant="ghost"
             size="sm"
