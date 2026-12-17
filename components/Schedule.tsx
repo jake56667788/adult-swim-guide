@@ -11,19 +11,20 @@ import type { ArtMap } from "@/lib/art";
 import { thumbFor } from "@/lib/art";
 import type { Episode } from "@/lib/api";
 import { BREAKS } from "@/lib/quotes";
-import { code, fmtDate, fmtDay, timeParts } from "@/lib/utils";
+import { useTimeZone } from "@/lib/tz";
+import { code, dayStamp, fmtDate, fmtDay, timeParts } from "@/lib/utils";
 
 type Row =
   | { type: "day"; ms: number }
   | { type: "gap"; label: string }
   | { type: "ep"; ep: Episode };
 
-function buildRows(list: Episode[], filtered: boolean): Row[] {
+function buildRows(list: Episode[], filtered: boolean, tz?: string): Row[] {
   const rows: Row[] = [];
-  let prevDay = new Date().toDateString();
+  let prevDay = dayStamp(Date.now(), tz);
   let breakN = 0;
   list.forEach((ep, i) => {
-    const dayKey = new Date(ep.startTime).toDateString();
+    const dayKey = dayStamp(ep.startTime, tz);
     if (dayKey !== prevDay) {
       rows.push({ type: "day", ms: ep.startTime });
       prevDay = dayKey;
@@ -68,6 +69,7 @@ const Schedule = memo(function Schedule({
   onHours,
   onRetry,
 }: Props) {
+  const { timeZone } = useTimeZone();
   const q = query.trim().toLowerCase();
   const list = useMemo(
     () =>
@@ -76,7 +78,10 @@ const Schedule = memo(function Schedule({
         : episodes,
     [episodes, q],
   );
-  const rows = useMemo(() => buildRows(list, Boolean(q)), [list, q]);
+  const rows = useMemo(
+    () => buildRows(list, Boolean(q), timeZone),
+    [list, q, timeZone],
+  );
 
   return (
     <section aria-labelledby="schedule-head" className="pb-4 pt-8">
@@ -161,8 +166,8 @@ const Schedule = memo(function Schedule({
               return (
                 <li key={`d-${row.ms}-${i}`} className="pt-7 first:pt-1">
                   <h3 className="flex items-baseline justify-between gap-3 border-b border-line pb-2 text-[15px] font-medium">
-                    <span>{fmtDay(row.ms)}</span>
-                    <span className="text-[11px] text-ink-3">{fmtDate(row.ms)}</span>
+                    <span>{fmtDay(row.ms, timeZone)}</span>
+                    <span className="text-[11px] text-ink-3">{fmtDate(row.ms, timeZone)}</span>
                   </h3>
                 </li>
               );
@@ -180,7 +185,7 @@ const Schedule = memo(function Schedule({
               );
             }
             const { ep } = row;
-            const t = timeParts(ep.startTime);
+            const t = timeParts(ep.startTime, timeZone);
             const c = code(ep.seasonNumber, ep.episodeNumber);
             const img = thumbFor(art, slug, ep);
             return (
