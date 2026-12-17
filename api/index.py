@@ -7,6 +7,7 @@ import json
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor
+import threading
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
@@ -129,6 +130,9 @@ show_posters = {}
 # Show season/episode lookup from TVMaze: { slug: { episode_name: (season, ep) } }
 episode_lookups = {}
 
+# Lock for thread-safe updates to global schedule/metadata stores
+data_lock = threading.Lock()
+
 # ─── Data Fetching ────────────────────────────────────────────────────────────
 
 
@@ -163,8 +167,9 @@ def fetch_schedule_from_adult_swim(slug):
                 if schedule and isinstance(schedule, list) and len(schedule) > 0:
                     if slug not in schedule_data:
                         schedule_data[slug] = {"schedule": [], "last_updated": None}
-                    schedule_data[slug]["schedule"] = schedule
-                    schedule_data[slug]["last_updated"] = datetime.now()
+                    with data_lock:
+                        schedule_data[slug]["schedule"] = schedule
+                        schedule_data[slug]["last_updated"] = datetime.now()
                     print(f"[{slug}] Fetched {len(schedule)} episodes")
                     return True
 
