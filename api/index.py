@@ -670,7 +670,11 @@ class handler(BaseHTTPRequestHandler):
             filtered = []
             for episode in show_schedule:
                 start_time = episode.get("startTime", 0)
-                if current_time <= start_time <= end_time:
+                duration_ms = episode.get("duration", 0) * 1000
+                # Include the episode already on the air. Comparing only the
+                # start time dropped it the moment it began, so the schedule
+                # list never contained the current program.
+                if start_time + duration_ms > current_time and start_time <= end_time:
                     filtered.append(format_episode(episode, slug))
 
             show_last_updated = schedule_data.get(slug, {}).get("last_updated")
