@@ -3,6 +3,7 @@ Adult Swim EPG - Multi-Show Vercel Serverless API
 Supports 13 Adult Swim 24/7 marathon streams with Plex-compatible XMLTV output.
 """
 
+import html
 import json
 import os
 import re
@@ -181,6 +182,22 @@ def fetch_schedule_from_adult_swim(slug):
         return False
 
 
+def clean_summary(raw):
+    """Turn a TVMaze HTML summary into plain synopsis text.
+
+    TVMaze appends "Featured videos" / "Featured music" credit sections after
+    the synopsis. Those are cut off here, paragraph and line breaks become
+    newlines, and HTML entities are decoded.
+    """
+    if not raw:
+        return ""
+    raw = re.split(r"<b>\s*Featured", raw, maxsplit=1)[0]
+    raw = re.sub(r"<br\s*/?>|</p>", "\n", raw, flags=re.IGNORECASE)
+    text = html.unescape(re.sub(r"<[^<]+?>", "", raw))
+    lines = [line.strip() for line in text.split("\n")]
+    return "\n".join(line for line in lines if line).strip()
+
+
 def fetch_tvmaze_data(slug):
     """Fetch episode descriptions, images, and show poster from TVMaze."""
     show_config = SHOWS.get(slug)
@@ -218,11 +235,8 @@ def fetch_tvmaze_data(slug):
             if not name:
                 continue
 
-            # Description
-            summary = episode.get("summary", "No description available.")
-            if summary:
-                summary = re.sub("<[^<]+?>", "", summary)
-            descs[name] = summary or "No description available."
+            # Description: the synopsis only (credits are dropped)
+            descs[name] = clean_summary(episode.get("summary")) or "No description available."
 
             # Episode image — use medium (landscape, fits Plex guide without cropping)
             ep_image = episode.get("image", {})
