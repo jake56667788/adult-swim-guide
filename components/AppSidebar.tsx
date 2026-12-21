@@ -15,7 +15,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { cn, chNum } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 export type RefreshState = "idle" | "busy" | "done" | "failed";
 
@@ -147,7 +147,7 @@ function SidebarBody({
           onKeyDown={onKeyDown}
           className="flex flex-col gap-0.5 px-3 pb-3"
         >
-          {shows.map((s, i) => {
+          {shows.map((s) => {
             const on = s.slug === slug;
             return (
               <button
@@ -166,9 +166,6 @@ function SidebarBody({
                     : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
                 )}
               >
-                <span className="w-5 shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
-                  {chNum(i)}
-                </span>
                 <span className="min-w-0 truncate">{s.name}</span>
               </button>
             );

@@ -235,9 +235,11 @@ const Schedule = memo(function Schedule({
         <Table className="mt-4 table-fixed">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className={cn(headCls, "w-16")}>Time</TableHead>
+              <TableHead className={cn(headCls, "hidden w-16 sm:table-cell")}>
+                Time
+              </TableHead>
               <TableHead className={headCls}>Episode</TableHead>
-              <TableHead className={cn(headCls, "w-24 text-right")}>
+              <TableHead className={cn(headCls, "hidden w-24 text-right sm:table-cell")}>
                 Length
               </TableHead>
             </TableRow>
@@ -286,7 +288,7 @@ const Schedule = memo(function Schedule({
                   aria-label={`${ep.episodeName} details`}
                   className={cn("cursor-pointer", on && "bg-white/[0.05]")}
                 >
-                  <TableCell className="py-3 align-top">
+                  <TableCell className="hidden py-3 align-top sm:table-cell">
                     <div className="font-mono text-[14px] font-medium tabular-nums leading-none">
                       {t.hm}
                     </div>
@@ -295,32 +297,37 @@ const Schedule = memo(function Schedule({
                     </div>
                   </TableCell>
                   <TableCell className="py-3">
-                    <div className="flex min-w-0 items-center gap-3.5">
+                    <div className="flex min-w-0 items-start gap-3.5">
                       {img ? (
-                        <Thumb src={img} className="aspect-video w-20" />
+                        <Thumb
+                          src={img}
+                          className="aspect-video w-24 shrink-0 sm:w-20"
+                        />
                       ) : null}
-                      <div className="min-w-0">
-                        <div className="flex flex-col items-start gap-1">
-                          <span className="text-sm font-medium leading-snug text-balance">
-                            {ep.episodeName}
+                      <div className="min-w-0 flex-1">
+                        <p className="font-mono text-[11px] tabular-nums text-muted-foreground sm:hidden">
+                          {t.hm} {t.ap} &middot; {ep.duration} min
+                          {c ? ` \u00b7 ${c}` : ""}
+                        </p>
+                        <p className="mt-1 text-sm font-medium leading-snug text-balance sm:mt-0">
+                          {ep.episodeName}
+                        </p>
+                        {on && (
+                          <span className="mt-1.5 inline-flex items-center gap-1.5 font-mono text-[10px] font-medium text-foreground">
+                            <span
+                              aria-hidden="true"
+                              className="live-dot size-1.5 rounded-full bg-foreground"
+                            />
+                            On now
                           </span>
-                          {on && (
-                            <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] font-medium text-foreground">
-                              <span
-                                aria-hidden="true"
-                                className="live-dot size-1.5 rounded-full bg-foreground"
-                              />
-                              On now
-                            </span>
-                          )}
-                        </div>
-                        <div className="mt-1 font-mono text-[10px] tabular-nums text-muted-foreground/80">
+                        )}
+                        <p className="mt-1 hidden font-mono text-[10px] tabular-nums text-muted-foreground/80 sm:block">
                           {c}
-                        </div>
+                        </p>
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell className="py-3 text-right align-top font-mono text-xs tabular-nums text-muted-foreground">
+                  <TableCell className="hidden py-3 text-right align-top font-mono text-xs tabular-nums text-muted-foreground sm:table-cell">
                     {ep.duration} min
                   </TableCell>
                 </TableRow>
