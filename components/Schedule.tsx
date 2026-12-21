@@ -82,7 +82,7 @@ type Props = {
 };
 
 const headCls =
-  "h-9 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground";
+  "h-9 font-mono text-[10px] font-medium text-muted-foreground";
 
 const Schedule = memo(function Schedule({
   slug,
@@ -140,11 +140,11 @@ const Schedule = memo(function Schedule({
           <h2
             id="schedule-head"
             tabIndex={-1}
-            className="font-display text-3xl leading-none focus-visible:outline-none md:text-4xl"
+            className="font-semibold tracking-tight text-3xl leading-none focus-visible:outline-none md:text-4xl"
           >
             Schedule
           </h2>
-          <p className="mt-2.5 font-mono text-[11px] uppercase tracking-[0.14em] tabular-nums text-muted-foreground">
+          <p className="mt-2.5 font-mono text-[11px] tabular-nums text-muted-foreground">
             {episodes.length} episodes &middot; next {hours}h
           </p>
         </div>
@@ -154,7 +154,7 @@ const Schedule = memo(function Schedule({
             onValueChange={(v) => onHours(Number(v))}
             className="gap-0"
           >
-            <TabsList aria-label="Time range" className="bg-white/[0.04]">
+            <TabsList aria-label="Time range" className="bg-muted">
               {[
                 { value: 6, label: "6h" },
                 { value: 12, label: "12h" },
@@ -163,7 +163,7 @@ const Schedule = memo(function Schedule({
                 <TabsTrigger
                   key={o.value}
                   value={String(o.value)}
-                  className="px-3 font-mono text-[11px] tracking-wider data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                  className="px-3 font-mono text-[11px] data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm"
                 >
                   {o.label}
                 </TabsTrigger>
@@ -180,7 +180,7 @@ const Schedule = memo(function Schedule({
               placeholder="Search episodes"
               autoComplete="off"
               spellCheck={false}
-              className="rounded-none border-border bg-white/[0.04] pl-9 pr-8 [&::-webkit-search-cancel-button]:hidden"
+              className="rounded-lg border-border bg-muted pl-9 pr-8 [&::-webkit-search-cancel-button]:hidden"
             />
           </div>
         </div>
@@ -249,10 +249,10 @@ const Schedule = memo(function Schedule({
                   <TableRow key={`d-${row.ms}-${i}`} className="hover:bg-transparent">
                     <TableCell colSpan={3} className="pb-3 pt-6">
                       <div className="flex items-baseline justify-between gap-4">
-                        <span className="font-display text-2xl leading-none">
+                        <span className="font-semibold tracking-tight text-2xl leading-none">
                           {fmtDay(row.ms, timeZone)}
                         </span>
-                        <span className="font-mono text-[11px] uppercase tracking-[0.14em] tabular-nums text-muted-foreground/70">
+                        <span className="font-mono text-[11px] tabular-nums text-muted-foreground/70">
                           {fmtDate(row.ms, timeZone)}
                         </span>
                       </div>
@@ -264,7 +264,7 @@ const Schedule = memo(function Schedule({
                 return (
                   <TableRow key={`g-${i}`} className="hover:bg-transparent">
                     <TableCell colSpan={3} className="py-1.5">
-                      <span className="block text-center font-mono text-[10px] tracking-wide text-muted-foreground/50">
+                      <span className="block text-center font-mono text-[10px] text-muted-foreground/50">
                         &mdash;&nbsp;&nbsp;{row.label}&nbsp;&nbsp;&mdash;
                       </span>
                     </TableCell>
@@ -290,7 +290,7 @@ const Schedule = memo(function Schedule({
                     <div className="font-mono text-[14px] font-medium tabular-nums leading-none">
                       {t.hm}
                     </div>
-                    <div className="mt-1.5 font-mono text-[9px] uppercase leading-none text-muted-foreground/60">
+                    <div className="mt-1.5 font-mono text-[9px] leading-none text-muted-foreground/60">
                       {t.ap}
                     </div>
                   </TableCell>
@@ -305,7 +305,7 @@ const Schedule = memo(function Schedule({
                             {ep.episodeName}
                           </span>
                           {on && (
-                            <span className="inline-flex shrink-0 items-center gap-1.5 px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.14em] text-live">
+                            <span className="inline-flex shrink-0 items-center gap-1.5 px-1.5 py-0.5 font-mono text-[9px] font-medium text-live">
                               <span
                                 aria-hidden="true"
                                 className="live-dot size-1 rounded-full bg-live"
@@ -347,8 +347,8 @@ const Schedule = memo(function Schedule({
                   className="aspect-video w-full border-b border-border object-cover"
                 />
               ) : (
-                <div className="flex h-40 items-center justify-center border-b border-border bg-white/[0.04]">
-                  <span className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground/60">
+                <div className="flex h-40 items-center justify-center border-b border-border bg-muted">
+                  <span className="font-mono text-xs text-muted-foreground/60">
                     {selected.seriesName || "Adult Swim"}
                   </span>
                 </div>
@@ -357,7 +357,7 @@ const Schedule = memo(function Schedule({
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge
                     variant="outline"
-                    className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground"
+                    className="font-mono text-[10px] text-muted-foreground"
                   >
                     {selCode || "TV episode"}
                   </Badge>
@@ -368,7 +368,7 @@ const Schedule = memo(function Schedule({
                     {selected.duration} min
                   </Badge>
                   {isOnAir(selected) && (
-                    <Badge className="gap-1.5 bg-live font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-white">
+                    <Badge className="gap-1.5 bg-live font-mono text-[10px] font-medium text-white">
                       <span
                         aria-hidden="true"
                         className="size-1.5 rounded-full bg-white"
@@ -377,7 +377,7 @@ const Schedule = memo(function Schedule({
                     </Badge>
                   )}
                 </div>
-                <h3 className="mt-4 font-display text-2xl leading-tight text-balance">
+                <h3 className="mt-4 font-semibold tracking-tight text-2xl leading-tight text-balance">
                   {selected.episodeName}
                 </h3>
                 <p className="mt-2 font-mono text-xs tabular-nums text-muted-foreground">

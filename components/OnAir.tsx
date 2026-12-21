@@ -53,7 +53,7 @@ function Kicker({
   endsAt?: string;
 }) {
   return (
-    <div className="flex items-center gap-3 whitespace-nowrap font-mono text-[11px] font-medium uppercase tracking-[0.14em]">
+    <div className="flex items-center gap-3 whitespace-nowrap font-mono text-[11px] font-medium">
       {live ? (
         <span className="inline-flex items-center gap-1.5 text-live">
           <span
@@ -108,7 +108,7 @@ const OnAir = memo(function OnAir({
     return (
       <section aria-label="On now" className="border-b border-border pb-10 pt-8">
         <Kicker showName={showName} chLabel={chLabel} live={false} />
-        <h1 className="mt-5 flex items-center gap-3 font-display text-2xl leading-tight md:text-3xl">
+        <h1 className="mt-5 flex items-center gap-3 font-semibold tracking-tight text-2xl leading-tight md:text-3xl">
           <TvMinimal className="size-6 text-muted-foreground" />
           Couldn&rsquo;t load this channel
         </h1>
@@ -146,7 +146,7 @@ const OnAir = memo(function OnAir({
     return (
       <section aria-label="On now" className="border-b border-border pb-10 pt-8">
         <Kicker showName={showName} chLabel={chLabel} live={false} />
-        <h1 className="mt-5 font-display text-4xl leading-[1.05] md:text-5xl">
+        <h1 className="mt-5 font-semibold tracking-tight text-4xl leading-[1.05] md:text-5xl">
           On a break
         </h1>
         {up ? (
@@ -194,11 +194,11 @@ const OnAir = memo(function OnAir({
         endsAt={fmtTime(end, tz)}
       />
 
-      <h1 className="mt-5 font-display text-[clamp(2.75rem,7vw,4.75rem)] leading-[0.95] text-balance">
+      <h1 className="mt-5 font-semibold tracking-tight text-[clamp(2.75rem,7vw,4.75rem)] leading-[0.95] text-balance">
         {np.episodeName}
       </h1>
 
-      <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs uppercase tracking-[0.1em] tabular-nums text-muted-foreground">
+      <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs tabular-nums text-muted-foreground">
         <span>
           {fmtTime(start, tz)} &ndash; {fmtTime(end, tz)}
         </span>
@@ -233,9 +233,9 @@ const OnAir = memo(function OnAir({
             <Progress
               value={pct}
               aria-label="Episode progress"
-              className="h-[3px] rounded-none bg-white/10 [&>div]:rounded-none [&>div]:bg-live"
+              className="h-[3px] rounded-lg bg-white/10 [&>div]:rounded-lg [&>div]:bg-live"
             />
-            <div className="mt-3 flex justify-between font-mono text-[10px] uppercase tracking-[0.12em] tabular-nums text-muted-foreground">
+            <div className="mt-3 flex justify-between font-mono text-[10px] tabular-nums text-muted-foreground">
               <span className={cn(minsLeft > 0 && "text-live")}>
                 {minsLeft > 0 ? `${minsLeft} min left` : "Wrapping up"}
               </span>
@@ -245,7 +245,7 @@ const OnAir = memo(function OnAir({
 
           {upNext && (
             <div className="mt-8 border-t border-border pt-4">
-              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+              <p className="font-mono text-[10px] font-medium text-muted-foreground">
                 Up next
               </p>
               <div className="mt-3 flex min-w-0 items-center gap-3">
@@ -266,7 +266,7 @@ const OnAir = memo(function OnAir({
 
           <div className="mt-8 flex items-center gap-4">
             <WatchLiveButton slug={slug} />
-            <p className="hidden font-mono text-[11px] lowercase tracking-wide text-muted-foreground/60 sm:block">
+            <p className="hidden font-mono text-[11px] lowercase text-muted-foreground/60 sm:block">
               on adultswim.com
             </p>
           </div>

@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useRef } from "react";
 import type { Show } from "@/lib/api";
+import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn, chNum } from "@/lib/utils";
 
@@ -75,27 +76,27 @@ const ChannelRail = memo(function ChannelRail({
           tabIndex={on ? 0 : -1}
           onClick={() => onSelect(s.slug)}
           className={cn(
-            "flex shrink-0 items-center gap-2 px-3 py-1.5 uppercase outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            "flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
             on
-              ? "bg-primary text-primary-foreground"
-              : "text-muted-foreground transition-colors hover:text-foreground",
+              ? "border border-border bg-card text-foreground"
+              : "border border-transparent text-muted-foreground transition-colors hover:text-foreground",
           )}
         >
           <span
             className={cn(
               "font-mono text-[10px] tabular-nums",
-              on ? "opacity-60" : "text-muted-foreground/50",
+              "text-muted-foreground",
             )}
           >
             {num}
           </span>
-          <span className="font-display text-[13px] leading-none">{s.name}</span>
+          <span className="text-[13px] leading-none">{s.name}</span>
         </button>
       );
     }
 
     return (
-      <button
+      <Button
         key={s.slug}
         id={id}
         type="button"
@@ -103,26 +104,18 @@ const ChannelRail = memo(function ChannelRail({
         aria-selected={on}
         aria-controls="panel"
         tabIndex={on ? 0 : -1}
+        variant={on ? "secondary" : "ghost"}
         onClick={() => onSelect(s.slug)}
         className={cn(
-          "flex w-full items-center gap-3 border-b border-border/60 px-4 py-2.5 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-          on
-            ? "bg-primary text-primary-foreground"
-            : "text-muted-foreground hover:bg-white/[0.04] hover:text-foreground",
+          "h-auto w-full justify-start gap-3 px-3 py-2 text-left",
+          on ? "border border-border font-medium" : "text-muted-foreground",
         )}
       >
-        <span
-          className={cn(
-            "w-6 shrink-0 font-mono text-[11px] tabular-nums",
-            on ? "opacity-60" : "text-muted-foreground/45",
-          )}
-        >
+        <span className="w-6 shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
           {num}
         </span>
-        <span className="min-w-0 truncate font-display text-[14px] leading-snug">
-          {s.name}
-        </span>
-      </button>
+        <span className="min-w-0 truncate text-sm leading-snug">{s.name}</span>
+      </Button>
     );
   });
 
@@ -157,34 +150,32 @@ const ChannelRail = memo(function ChannelRail({
       )}
     >
       <div className="flex h-11 items-center border-b border-border px-4">
-        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-          Channels
-        </p>
-        <p className="ml-auto font-mono text-[10px] tabular-nums text-muted-foreground/60">
+        <p className="text-sm font-medium text-foreground">All channels</p>
+        <p className="ml-auto font-mono text-xs tabular-nums text-muted-foreground">
           {shows.length}
         </p>
       </div>
-      <ScrollArea className="flex-1">
+      <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block">
         <div
           ref={listRef}
           role="tablist"
           aria-label="Channel"
           onKeyDown={onKeyDown}
-          className="flex flex-col pb-4"
+          className="flex flex-col gap-1.5 p-3"
         >
           {items}
         </div>
       </ScrollArea>
-      <div className="border-t border-border px-4 py-3">
-        <p className="text-xs text-muted-foreground/80">
-          {shows.length} Adult Swim 24/7 streams
-        </p>
-        <a
-          href="/epg.xml"
-          className="mt-1 block font-mono text-[11px] uppercase tracking-wider text-muted-foreground/60 underline-offset-4 transition-colors hover:text-foreground hover:underline"
-        >
+      <div className="flex flex-col gap-2 border-t border-border p-4">
+        <span className="text-xs font-medium text-muted-foreground">
           XMLTV guide for DVRs
-        </a>
+        </span>
+        <Button asChild variant="outline" size="sm" className="justify-start font-mono text-xs">
+          <a href="/epg.xml">/epg.xml</a>
+        </Button>
+        <span className="text-xs text-muted-foreground">
+          Jellyfin &middot; Plex &middot; TiviMate
+        </span>
       </div>
     </nav>
   );
