@@ -26,6 +26,7 @@ import { cn, code, fmtTime, minsWord } from "@/lib/utils";
 type Props = {
   slug: string;
   showName: string;
+  chLabel: string;
   current: CurrentResponse | null;
   schedule: Episode[];
   art: ArtMap;
@@ -49,9 +50,40 @@ function WatchLiveButton({ slug }: { slug: string }) {
   );
 }
 
+/* Mono kicker line above the title: colored dot, channel number, show name. */
+function Kicker({
+  showName,
+  chLabel,
+  live,
+}: {
+  showName: string;
+  chLabel: string;
+  live: boolean;
+}) {
+  return (
+    <CardDescription className="flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em]">
+      <span
+        aria-hidden="true"
+        className={cn(
+          "size-1.5 shrink-0 rounded-full",
+          live ? "bg-[var(--channel)]" : "bg-muted-foreground/50",
+        )}
+      />
+      {chLabel && <span className="text-foreground/80">CH {chLabel}</span>}
+      {chLabel && (
+        <span aria-hidden="true" className="text-muted-foreground/40">
+          /
+        </span>
+      )}
+      <span className="truncate text-muted-foreground">{showName}</span>
+    </CardDescription>
+  );
+}
+
 const OnAir = memo(function OnAir({
   slug,
   showName,
+  chLabel,
   current,
   schedule,
   art,
@@ -64,16 +96,17 @@ const OnAir = memo(function OnAir({
 
   if (error && !current) {
     return (
-      <section aria-label="On now" className="pb-4 pt-6">
+      <section aria-label="On now" className="pb-6 pt-6">
         <Card>
           <CardHeader>
-            <CardDescription className="flex items-center gap-2">
-              <TvMinimal className="size-4" />
+            <Kicker showName={showName} chLabel={chLabel} live={false} />
+            <CardTitle className="flex items-center gap-2 text-xl tracking-tight">
+              <TvMinimal className="size-4 text-muted-foreground" />
               Couldn&rsquo;t load this channel
-            </CardDescription>
-            <CardTitle className="text-base font-medium text-muted-foreground">
-              Check your connection and try again.
             </CardTitle>
+            <CardDescription className="max-w-[48ch] leading-relaxed">
+              Check your connection and try again.
+            </CardDescription>
           </CardHeader>
           <CardFooter>
             <Button variant="outline" size="sm" onClick={onRetry}>
@@ -87,18 +120,18 @@ const OnAir = memo(function OnAir({
 
   if (loading && !current) {
     return (
-      <section aria-label="On now" className="pb-2 pt-6" aria-busy="true">
+      <section aria-label="On now" className="pb-4 pt-6" aria-busy="true">
         <Card>
-          <CardHeader>
-            <Skeleton className="h-4 w-40" />
-            <Skeleton className="h-8 w-full max-w-md" />
-            <Skeleton className="h-4 w-56" />
+          <CardHeader className="gap-2.5">
+            <Skeleton className="h-3.5 w-44" />
+            <Skeleton className="h-9 w-full max-w-md" />
+            <Skeleton className="h-3 w-56" />
           </CardHeader>
           <CardContent>
             <Skeleton className="h-3.5 w-full max-w-lg" />
             <Skeleton className="mt-2 h-3.5 w-1/2" />
-            <Skeleton className="mt-8 h-2 w-full max-w-md rounded-full" />
-            <Skeleton className="mt-3 h-3 w-24" />
+            <Skeleton className="mt-8 h-1 w-full max-w-md rounded-full" />
+            <Skeleton className="mt-2.5 h-2.5 w-40" />
           </CardContent>
           <CardFooter>
             <Skeleton className="h-8 w-28 rounded-md" />
@@ -114,10 +147,10 @@ const OnAir = memo(function OnAir({
     const up = schedule.find((e) => e.startTime > (now ?? Date.now())) ?? null;
     const mins = up && now ? Math.ceil((up.startTime - now) / 60000) : null;
     return (
-      <section aria-label="On now" className="pb-2 pt-6">
+      <section aria-label="On now" className="pb-4 pt-6">
         <Card>
-          <CardHeader>
-            <CardDescription>{showName}</CardDescription>
+          <CardHeader className="gap-2">
+            <Kicker showName={showName} chLabel={chLabel} live={false} />
             <CardTitle className="text-2xl tracking-tight">On a break</CardTitle>
             {up ? (
               <CardDescription className="max-w-[56ch] leading-relaxed">
@@ -129,15 +162,16 @@ const OnAir = memo(function OnAir({
                 <span className="font-medium text-foreground">
                   {up.episodeName}
                 </span>
-                {mins !== null && mins > 0 && (
-                  <> (in {minsWord(mins)})</>
-                )}
+                {mins !== null && mins > 0 && <> (in {minsWord(mins)})</>}
               </CardDescription>
             ) : (
               <CardDescription>Nothing scheduled right now.</CardDescription>
             )}
             <CardAction>
-              <Badge variant="secondary" className="font-medium">
+              <Badge
+                variant="outline"
+                className="rounded-full font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground"
+              >
                 Intermission
               </Badge>
             </CardAction>
@@ -165,31 +199,30 @@ const OnAir = memo(function OnAir({
   const thumb = upNext ? thumbFor(art, slug, upNext) : "";
 
   return (
-    <section aria-label="On now" aria-busy={loading} className="pb-2 pt-6">
+    <section aria-label="On now" aria-busy={loading} className="pb-4 pt-6">
       <Card>
-        <CardHeader>
-          <CardDescription className="text-[13px] font-medium text-foreground/80">
-            {showName}
-          </CardDescription>
-          <CardTitle className="text-2xl leading-tight tracking-tight text-balance md:text-3xl">
+        <CardHeader className="gap-2">
+          <Kicker showName={showName} chLabel={chLabel} live />
+          <CardTitle className="text-3xl leading-[1.12] tracking-tight text-balance md:text-4xl">
             {np.episodeName}
           </CardTitle>
-          <CardDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
-            <span className="tabular-nums">
+          <CardDescription className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs tabular-nums text-muted-foreground">
+            <span>
               {fmtTime(start, tz)} &ndash; {fmtTime(end, tz)}
             </span>
-            <span aria-hidden="true">&middot;</span>
             {c && <span>{c}</span>}
-            {c && <span aria-hidden="true">&middot;</span>}
             <span>{np.duration} min</span>
           </CardDescription>
           <CardAction>
-            <Badge variant="secondary" className="gap-1.5 font-medium">
+            <Badge
+              variant="outline"
+              className="gap-1.5 rounded-full font-mono text-[10px] font-medium uppercase tracking-[0.12em]"
+            >
               <span
                 aria-hidden="true"
-                className="size-1.5 rounded-full bg-foreground/60"
+                className="size-1.5 rounded-full bg-[var(--channel)]"
               />
-              Live
+              On air
             </Badge>
           </CardAction>
         </CardHeader>
@@ -197,23 +230,23 @@ const OnAir = memo(function OnAir({
           <div
             className={cn(
               "grid gap-6",
-              poster && "lg:grid-cols-[minmax(0,1fr)_160px]",
+              poster && "lg:grid-cols-[minmax(0,1fr)_170px]",
             )}
           >
             <div className="min-w-0">
               {hasDesc && (
-                <p className="max-w-[58ch] text-sm leading-relaxed text-muted-foreground">
+                <p className="max-w-[58ch] text-[13px] leading-relaxed text-muted-foreground">
                   {np.description}
                 </p>
               )}
 
-              <div className="mt-6 max-w-md">
+              <div className="mt-7 max-w-md">
                 <Progress
                   value={pct}
                   aria-label="Episode progress"
-                  className="h-2"
+                  className="h-1 bg-muted/60 [&>div]:bg-[var(--channel)]"
                 />
-                <div className="mt-2 flex justify-between text-xs tabular-nums text-muted-foreground">
+                <div className="mt-2.5 flex justify-between font-mono text-[10px] uppercase tracking-[0.12em] tabular-nums text-muted-foreground">
                   <span>
                     {minsLeft > 0 ? `${minsLeft} min left` : "Wrapping up"}
                   </span>
@@ -222,20 +255,22 @@ const OnAir = memo(function OnAir({
               </div>
 
               {upNext && (
-                <div className="mt-6 flex min-w-0 items-center gap-3 rounded-lg border border-border p-3">
-                  {thumb ? (
-                    <Thumb src={thumb} className="aspect-video w-24 rounded-md" />
-                  ) : null}
-                  <div className="min-w-0">
-                    <p className="text-xs text-muted-foreground">
-                      Up next &middot;{" "}
-                      <span className="tabular-nums">
+                <div className="mt-7 border-t border-border pt-4">
+                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                    Up next
+                  </p>
+                  <div className="mt-2.5 flex min-w-0 items-center gap-3">
+                    {thumb ? (
+                      <Thumb src={thumb} className="aspect-video w-24 rounded-md" />
+                    ) : null}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium leading-snug">
+                        {upNext.episodeName}
+                      </p>
+                      <p className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
                         {fmtTime(upNext.startTime, tz)}
-                      </span>
-                    </p>
-                    <p className="mt-0.5 truncate text-sm font-medium leading-snug">
-                      {upNext.episodeName}
-                    </p>
+                      </p>
+                    </div>
                   </div>
                 </div>
               )}
@@ -246,15 +281,15 @@ const OnAir = memo(function OnAir({
                 src={poster}
                 alt=""
                 decoding="async"
-                className="hidden aspect-[2/3] w-full rounded-lg border border-border object-cover lg:block"
+                className="hidden aspect-[2/3] w-full rounded-md border border-border object-cover lg:block"
               />
             )}
           </div>
         </CardContent>
         <CardFooter className="justify-between gap-4">
           <WatchLiveButton slug={slug} />
-          <p className="hidden font-mono text-xs text-muted-foreground/60 sm:block">
-            Streams on adultswim.com
+          <p className="hidden font-mono text-[11px] lowercase tracking-wide text-muted-foreground/60 sm:block">
+            on adultswim.com
           </p>
         </CardFooter>
       </Card>

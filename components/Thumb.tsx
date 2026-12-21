@@ -14,7 +14,7 @@ export const Thumb = memo(function Thumb({
   return (
     <span
       className={cn(
-        "relative block shrink-0 overflow-hidden rounded-md border border-line bg-surface",
+        "relative block shrink-0 overflow-hidden rounded-md border border-border bg-muted/40",
         className,
       )}
     >

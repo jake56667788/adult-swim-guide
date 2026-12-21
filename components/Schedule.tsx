@@ -1,18 +1,41 @@
 "use client";
 
-import { memo, useMemo } from "react";
-import { Search } from "lucide-react";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-import { Segmented } from "./ui/segmented";
-import { Skeleton } from "./ui/skeleton";
+import { memo, useMemo, useState } from "react";
+import { ArrowUpRight, RefreshCw, Search } from "lucide-react";
+
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Thumb } from "./Thumb";
 import type { ArtMap } from "@/lib/art";
 import { thumbFor } from "@/lib/art";
 import type { Episode } from "@/lib/api";
 import { BREAKS } from "@/lib/quotes";
 import { useTimeZone } from "@/lib/tz";
-import { code, dayStamp, fmtDate, fmtDay, timeParts } from "@/lib/utils";
+import { cn, code, dayStamp, fmtDate, fmtDay, fmtTime, timeParts } from "@/lib/utils";
 
 type Row =
   | { type: "day"; ms: number }
@@ -52,10 +75,14 @@ type Props = {
   loading: boolean;
   error: boolean;
   art: ArtMap;
+  now: number | null;
   onQuery: (q: string) => void;
   onHours: (h: number) => void;
   onRetry: () => void;
 };
+
+const headCls =
+  "h-9 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground";
 
 const Schedule = memo(function Schedule({
   slug,
@@ -65,11 +92,13 @@ const Schedule = memo(function Schedule({
   loading,
   error,
   art,
+  now,
   onQuery,
   onHours,
   onRetry,
 }: Props) {
   const { timeZone } = useTimeZone();
+  const [selected, setSelected] = useState<Episode | null>(null);
   const q = query.trim().toLowerCase();
   const list = useMemo(
     () =>
@@ -83,34 +112,66 @@ const Schedule = memo(function Schedule({
     [list, q, timeZone],
   );
 
+  const isOnAir = (ep: Episode) => {
+    if (now == null) return false;
+    return now >= ep.startTime && now < ep.startTime + ep.duration * 60000;
+  };
+
+  const open = (ep: Episode) => setSelected(ep);
+  const onRowKey = (e: React.KeyboardEvent, ep: Episode) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      open(ep);
+    }
+  };
+
+  const selThumb = selected ? thumbFor(art, slug, selected) : "";
+  const selCode = selected ? code(selected.seasonNumber, selected.episodeNumber) : "";
+  const selHasDesc =
+    selected?.description && selected.description !== "No description available.";
+
   return (
-    <section aria-labelledby="schedule-head" className="pb-4 pt-8">
+    <section
+      aria-labelledby="schedule-head"
+      className="border-t border-border pb-4 pt-8"
+    >
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
+          <div
+            aria-hidden="true"
+            className="mb-3 h-0.5 w-10 rounded-full bg-[var(--channel)]"
+          />
           <h2
             id="schedule-head"
             tabIndex={-1}
-            className="text-[1.35rem] font-semibold tracking-tight focus-visible:outline-none"
+            className="text-xl font-semibold tracking-tight focus-visible:outline-none"
           >
             Schedule
           </h2>
-          <p className="mt-1 text-[12px] text-ink-3">
-            {episodes.length} episodes · next {hours}h
+          <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
+            {episodes.length} episodes &middot; next {hours}h
           </p>
         </div>
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-          <Segmented
-            label="Time range"
-            value={hours}
-            onChange={onHours}
-            options={[
-              { value: 6, label: "6h" },
-              { value: 12, label: "12h" },
-              { value: 24, label: "24h" },
-            ]}
-          />
+          <Tabs
+            value={String(hours)}
+            onValueChange={(v) => onHours(Number(v))}
+            className="gap-0"
+          >
+            <TabsList aria-label="Time range">
+              {[
+                { value: 6, label: "6h" },
+                { value: 12, label: "12h" },
+                { value: 24, label: "24h" },
+              ].map((o) => (
+                <TabsTrigger key={o.value} value={String(o.value)} className="px-3">
+                  {o.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
           <div className="relative sm:w-52">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-ink-3" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               id="search"
               type="search"
@@ -119,7 +180,7 @@ const Schedule = memo(function Schedule({
               placeholder="Search episodes"
               autoComplete="off"
               spellCheck={false}
-              className="h-9 rounded-lg pl-9 pr-8 text-[13px] [&::-webkit-search-cancel-button]:hidden"
+              className="pl-9 pr-8 [&::-webkit-search-cancel-button]:hidden"
             />
           </div>
         </div>
@@ -128,9 +189,12 @@ const Schedule = memo(function Schedule({
       {loading && !episodes.length ? (
         <div className="mt-5" aria-hidden="true">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="flex items-center gap-4 border-b border-line py-3">
+            <div
+              key={i}
+              className="flex items-center gap-4 border-b border-border py-3"
+            >
               <Skeleton className="h-7 w-10" />
-              <Skeleton className="h-12 w-20" />
+              <Skeleton className="h-12 w-20 rounded-md" />
               <div className="flex-1">
                 <Skeleton className="h-3.5 w-2/5" />
                 <Skeleton className="mt-2 h-3 w-20" />
@@ -139,17 +203,25 @@ const Schedule = memo(function Schedule({
           ))}
         </div>
       ) : error && !episodes.length ? (
-        <div className="mt-8 rounded-lg border border-line-strong p-6 text-center">
-          <p className="text-[13px] text-ink-2">Couldn&rsquo;t load the schedule.</p>
-          <Button variant="secondary" size="sm" className="mt-3" onClick={onRetry}>
-            Try again
-          </Button>
-        </div>
+        <Alert variant="destructive" className="mt-6">
+          <RefreshCw />
+          <AlertTitle>Couldn&rsquo;t load the schedule</AlertTitle>
+          <AlertDescription>
+            <p>
+              The guide data didn&rsquo;t come back. It usually fixes itself in a
+              minute.
+            </p>
+            <Button variant="outline" size="sm" className="mt-1" onClick={onRetry}>
+              Try again
+            </Button>
+          </AlertDescription>
+        </Alert>
       ) : !list.length ? (
-        <p className="mt-8 max-w-[40ch] text-[13px] leading-relaxed text-ink-2">
+        <p className="mt-8 max-w-[40ch] text-sm leading-relaxed text-muted-foreground">
           {q ? (
             <>
-              No episodes match &ldquo;{query.trim()}&rdquo; in the next {hours} hours.
+              No episodes match &ldquo;{query.trim()}&rdquo; in the next {hours}{" "}
+              hours.
               {hours < 24 ? " Try 24h." : ""}
             </>
           ) : (
@@ -160,63 +232,186 @@ const Schedule = memo(function Schedule({
           )}
         </p>
       ) : (
-        <ol className="mt-3">
-          {rows.map((row, i) => {
-            if (row.type === "day") {
+        <Table className="mt-3 table-fixed">
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className={cn(headCls, "w-16")}>Time</TableHead>
+              <TableHead className={headCls}>Episode</TableHead>
+              <TableHead className={cn(headCls, "w-24 text-right")}>
+                Length
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row, i) => {
+              if (row.type === "day") {
+                return (
+                  <TableRow key={`d-${row.ms}-${i}`} className="hover:bg-transparent">
+                    <TableCell colSpan={3} className="pb-2 pt-6">
+                      <div className="flex items-baseline justify-between gap-4">
+                        <span className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-foreground">
+                          {fmtDay(row.ms, timeZone)}
+                        </span>
+                        <span className="font-mono text-[11px] tabular-nums text-muted-foreground/70">
+                          {fmtDate(row.ms, timeZone)}
+                        </span>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              }
+              if (row.type === "gap") {
+                return (
+                  <TableRow key={`g-${i}`} className="hover:bg-transparent">
+                    <TableCell colSpan={3} className="py-1">
+                      <span className="block text-center font-mono text-[10px] tracking-wide text-muted-foreground/50">
+                        &mdash;&nbsp;&nbsp;{row.label}&nbsp;&nbsp;&mdash;
+                      </span>
+                    </TableCell>
+                  </TableRow>
+                );
+              }
+              const { ep } = row;
+              const t = timeParts(ep.startTime, timeZone);
+              const c = code(ep.seasonNumber, ep.episodeNumber);
+              const img = thumbFor(art, slug, ep);
+              const on = isOnAir(ep);
               return (
-                <li key={`d-${row.ms}-${i}`} className="pt-7 first:pt-1">
-                  <h3 className="flex items-baseline justify-between gap-3 border-b border-line pb-2 text-[15px] font-medium">
-                    <span>{fmtDay(row.ms, timeZone)}</span>
-                    <span className="text-[11px] text-ink-3">{fmtDate(row.ms, timeZone)}</span>
-                  </h3>
-                </li>
-              );
-            }
-            if (row.type === "gap") {
-              return (
-                <li
-                  key={`g-${i}`}
-                  className="flex items-center gap-3 py-1.5 text-[11px] text-ink-3"
+                <TableRow
+                  key={`${ep.startTime}-${i}`}
+                  onClick={() => open(ep)}
+                  onKeyDown={(e) => onRowKey(e, ep)}
+                  tabIndex={0}
+                  aria-haspopup="dialog"
+                  aria-label={`${ep.episodeName} details`}
+                  className={cn("cursor-pointer", on && "bg-muted/30")}
                 >
-                  <span aria-hidden="true" className="w-10 shrink-0 border-t border-dashed border-line-strong" />
-                  <span>{row.label}</span>
-                  <span aria-hidden="true" className="flex-1 border-t border-dashed border-line-strong" />
-                </li>
+                  <TableCell className="py-2.5 align-top">
+                    <div className="font-mono text-[13px] font-medium tabular-nums leading-none">
+                      {t.hm}
+                    </div>
+                    <div className="mt-1 font-mono text-[9px] uppercase leading-none text-muted-foreground/60">
+                      {t.ap}
+                    </div>
+                  </TableCell>
+                  <TableCell className="py-2.5">
+                    <div className="flex min-w-0 items-center gap-3">
+                      {img ? (
+                        <Thumb src={img} className="aspect-video w-20 rounded-md" />
+                      ) : null}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2.5">
+                          <span className="truncate text-sm font-medium leading-snug">
+                            {ep.episodeName}
+                          </span>
+                          {on && (
+                            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--channel)]/10 px-2 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.14em] text-foreground">
+                              <span
+                                aria-hidden="true"
+                                className="size-1 rounded-full bg-[var(--channel)]"
+                              />
+                              On now
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-1 font-mono text-[10px] tabular-nums text-muted-foreground/80">
+                          {c}
+                        </div>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell className="py-2.5 text-right align-top font-mono text-xs tabular-nums text-muted-foreground">
+                    {ep.duration} min
+                  </TableCell>
+                </TableRow>
               );
-            }
-            const { ep } = row;
-            const t = timeParts(ep.startTime, timeZone);
-            const c = code(ep.seasonNumber, ep.episodeNumber);
-            const img = thumbFor(art, slug, ep);
-            return (
-              <li
-                key={`${ep.startTime}-${i}`}
-                className="group flex items-center gap-3.5 border-b border-line py-2.5 transition-colors duration-100 hover:bg-surface/60"
-              >
-                <div className="w-11 shrink-0">
-                  <div className="text-[13px] font-medium tabular-nums leading-none">
-                    {t.hm}
-                  </div>
-                  <div className="mt-1 text-[10px] uppercase leading-none text-ink-3">
-                    {t.ap}
-                  </div>
-                </div>
-                {img ? <Thumb src={img} className="aspect-video w-20 rounded" /> : null}
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13px] font-medium leading-snug">
-                    {ep.episodeName}
-                  </div>
-                  <div className="mt-1 flex items-center gap-1.5 text-[11px] tabular-nums text-ink-3">
-                    {c && <span>{c}</span>}
-                    {c && <span aria-hidden="true">·</span>}
-                    <span>{ep.duration} min</span>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+            })}
+          </TableBody>
+        </Table>
       )}
+
+      {/* Episode detail dialog */}
+      <Dialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
+        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
+          <DialogHeader className="sr-only">
+            <DialogTitle>{selected?.episodeName}</DialogTitle>
+            <DialogDescription>Episode details</DialogDescription>
+          </DialogHeader>
+          {selected && (
+            <>
+              {selThumb ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={selThumb}
+                  alt=""
+                  className="aspect-video w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-40 items-center justify-center bg-muted/40">
+                  <span className="font-mono text-xs text-muted-foreground/60">
+                    {selected.seriesName || "Adult Swim"}
+                  </span>
+                </div>
+              )}
+              <div className="px-6 pt-5 pb-6">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge
+                    variant="outline"
+                    className="rounded-full font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground"
+                  >
+                    {selCode || "TV episode"}
+                  </Badge>
+                  <Badge
+                    variant="outline"
+                    className="rounded-full font-mono text-[10px] tabular-nums text-muted-foreground"
+                  >
+                    {selected.duration} min
+                  </Badge>
+                  {isOnAir(selected) && (
+                    <Badge
+                      variant="outline"
+                      className="gap-1.5 rounded-full font-mono text-[10px] font-medium uppercase tracking-[0.12em]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 rounded-full bg-[var(--channel)]"
+                      />
+                      On now
+                    </Badge>
+                  )}
+                </div>
+                <h3 className="mt-3 text-lg font-semibold tracking-tight text-balance">
+                  {selected.episodeName}
+                </h3>
+                <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
+                  {fmtTime(selected.startTime, timeZone)} &ndash;{" "}
+                  {fmtTime(
+                    selected.startTime + selected.duration * 60000,
+                    timeZone,
+                  )}
+                </p>
+                {selHasDesc && (
+                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                    {selected.description}
+                  </p>
+                )}
+                <DialogFooter className="mt-5">
+                  <Button variant="outline" size="sm" asChild>
+                    <a
+                      href={`https://www.adultswim.com/streams/${encodeURIComponent(slug)}`}
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      Watch live
+                      <ArrowUpRight className="!size-3.5" />
+                    </a>
+                  </Button>
+                </DialogFooter>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 });
