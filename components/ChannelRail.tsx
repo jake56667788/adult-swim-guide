@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useRef } from "react";
 import type { Show } from "@/lib/api";
+import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn, chNum } from "@/lib/utils";
 
@@ -95,7 +96,7 @@ const ChannelRail = memo(function ChannelRail({
     }
 
     return (
-      <button
+      <Button
         key={s.slug}
         id={id}
         type="button"
@@ -103,26 +104,18 @@ const ChannelRail = memo(function ChannelRail({
         aria-selected={on}
         aria-controls="panel"
         tabIndex={on ? 0 : -1}
+        variant={on ? "secondary" : "ghost"}
         onClick={() => onSelect(s.slug)}
         className={cn(
-          "flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-          on
-            ? "border-border bg-card font-medium text-foreground"
-            : "border-transparent text-muted-foreground hover:bg-card/60 hover:text-foreground",
+          "h-auto w-full justify-start gap-3 px-3 py-2 text-left",
+          on ? "border border-border font-medium" : "text-muted-foreground",
         )}
       >
-        <span
-          className={cn(
-            "w-6 shrink-0 font-mono text-[11px] tabular-nums",
-            "text-muted-foreground",
-          )}
-        >
+        <span className="w-6 shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
           {num}
         </span>
-        <span className="min-w-0 truncate text-sm leading-snug">
-          {s.name}
-        </span>
-      </button>
+        <span className="min-w-0 truncate text-sm leading-snug">{s.name}</span>
+      </Button>
     );
   });
 
@@ -177,12 +170,9 @@ const ChannelRail = memo(function ChannelRail({
         <span className="text-xs font-medium text-muted-foreground">
           XMLTV guide for DVRs
         </span>
-        <a
-          href="/epg.xml"
-          className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 py-2 font-mono text-xs text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
-          <span className="truncate">/epg.xml</span>
-        </a>
+        <Button asChild variant="outline" size="sm" className="justify-start font-mono text-xs">
+          <a href="/epg.xml">/epg.xml</a>
+        </Button>
         <span className="text-xs text-muted-foreground">
           Jellyfin &middot; Plex &middot; TiviMate
         </span>
