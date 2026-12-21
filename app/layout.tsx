@@ -4,6 +4,7 @@ import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import { ROOT_DESCRIPTION, ROOT_TITLE, SITE_NAME, SITE_URL } from "@/lib/site";
 import { TimeZoneProvider } from "@/lib/tz";
+import { Toaster } from "@/components/ui/sonner";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#000000",
+  themeColor: "#0a0a0a",
   colorScheme: "dark",
 };
 
@@ -42,8 +43,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
-      <body className="min-h-dvh bg-bg font-sans text-ink antialiased">
-        <TimeZoneProvider>{children}</TimeZoneProvider>
+      <body className="min-h-dvh bg-background font-sans text-foreground antialiased">
+        <TimeZoneProvider>
+          {children}
+          <Toaster />
+        </TimeZoneProvider>
       </body>
     </html>
   );

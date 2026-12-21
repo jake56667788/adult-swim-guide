@@ -5,14 +5,14 @@ import {
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { fetchCurrent, fetchSchedule, fetchShows, refreshShow } from "@/lib/api";
 import type { CurrentResponse, ScheduleResponse, Show } from "@/lib/api";
 import { loadArt, type ArtMap } from "@/lib/art";
-import { channelColor, channelName, FALLBACK_SHOWS } from "@/lib/meta";
+import { channelName, FALLBACK_SHOWS } from "@/lib/meta";
 import TopBar, { type RefreshState } from "./TopBar";
 import ChannelRail from "./ChannelRail";
 import OnAir from "./OnAir";
@@ -261,8 +261,10 @@ export default function GuideApp({
         loadSchedule(slugRef.current, hoursRef.current),
       ]);
       setRefreshState("done");
+      toast.success("Schedule refreshed");
     } catch {
       setRefreshState("failed");
+      toast.error("Couldn't refresh — try again");
     }
     setTimeout(() => setRefreshState("idle"), 1500);
   }, [loadCurrent, loadSchedule]);
@@ -290,10 +292,7 @@ export default function GuideApp({
     shows.find((s) => s.slug === slug)?.name || channelName(slug);
 
   return (
-    <div
-      className="min-h-dvh bg-bg"
-      style={{ "--accent": channelColor(slug) } as CSSProperties}
-    >
+    <div className="min-h-dvh bg-background">
       <a href="#schedule-head" className="skip">
         Skip to schedule
       </a>
@@ -327,6 +326,7 @@ export default function GuideApp({
               loading={loadingSchedule}
               error={errorSchedule}
               art={art}
+              now={now}
               onQuery={setQuery}
               onHours={onHours}
               onRetry={() => loadSchedule(slugRef.current, hoursRef.current)}
