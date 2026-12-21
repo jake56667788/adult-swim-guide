@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Github, RotateCw, X } from "lucide-react";
+import { Check, Github, Moon, RotateCw, Sun, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ function Clock() {
   return (
     <time
       dateTime={now?.toISOString()}
-      className="hidden font-mono text-xs tracking-wide tabular-nums text-muted-foreground sm:block"
+      className="hidden font-mono text-xs tabular-nums text-muted-foreground md:block"
       aria-hidden="true"
     >
       {now
@@ -77,6 +77,58 @@ function ZonePicker() {
   );
 }
 
+function CopyXmltv() {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    const url = `${location.origin}/epg.xml`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("XMLTV URL copied", { description: url });
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1200);
+    } catch {
+      toast.error("Couldn't copy \u2014 open /epg.xml and copy the address");
+    }
+  };
+  return (
+    <Button
+      type="button"
+      size="sm"
+      onClick={copy}
+      className="h-8 bg-brand px-3 text-xs text-white hover:bg-brand-hover"
+    >
+      {copied ? "Copied" : "Copy XMLTV"}
+    </Button>
+  );
+}
+
+function ThemeToggle() {
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    setDark(document.documentElement.classList.contains("dark"));
+  }, []);
+  const toggle = () => {
+    const next = !dark;
+    document.documentElement.classList.toggle("dark", next);
+    try {
+      localStorage.setItem("as-guide-theme", next ? "dark" : "light");
+    } catch {}
+    setDark(next);
+  };
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="icon-sm"
+      onClick={toggle}
+      aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
+      className="size-8"
+    >
+      {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+    </Button>
+  );
+}
+
 const TopBar = memo(function TopBar({
   refreshState,
   onRefresh,
@@ -98,17 +150,14 @@ const TopBar = memo(function TopBar({
       <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-5">
         <Link
           href="/"
-          className="group flex items-center gap-2.5 rounded-none outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="shrink-0 rounded-md text-base font-semibold tracking-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:text-lg"
         >
-          <span className="bg-primary px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-tighter text-primary-foreground transition-opacity group-hover:opacity-80">
-            [as]
-          </span>
-          <span className="font-display text-[17px] leading-none">Guide</span>
+          Adult Swim EPG
         </Link>
 
         <div className="flex items-center gap-1.5 md:gap-2">
           <Clock />
-          <Separator orientation="vertical" className="mx-1 hidden h-4 sm:block" />
+          <Separator orientation="vertical" className="mx-1 hidden h-4 md:block" />
           <ZonePicker />
           <Tooltip>
             <TooltipTrigger asChild>
@@ -119,7 +168,7 @@ const TopBar = memo(function TopBar({
                 disabled={refreshState === "busy"}
                 aria-live="polite"
                 className={cn(
-                  "h-8 gap-1.5 px-2.5 text-xs",
+                  "hidden h-8 gap-1.5 px-2.5 text-xs sm:inline-flex",
                   refreshState === "failed" && "text-destructive",
                 )}
               >
@@ -140,6 +189,8 @@ const TopBar = memo(function TopBar({
             </TooltipTrigger>
             <TooltipContent>Re-fetch this channel&rsquo;s schedule</TooltipContent>
           </Tooltip>
+          <CopyXmltv />
+          <ThemeToggle />
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon-sm" asChild className="hidden sm:inline-flex">

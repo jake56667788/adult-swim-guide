@@ -45,7 +45,7 @@ function FeedRow({
     <div>
       <label
         htmlFor={id}
-        className="font-mono text-[10px] font-medium tracking-[0.14em] text-muted-foreground/70 uppercase"
+        className="font-mono text-[10px] font-medium text-muted-foreground/70 "
       >
         {label}
       </label>
@@ -82,7 +82,7 @@ const EpgFeeds = memo(function EpgFeeds({ slug }: { slug: string }) {
   return (
     <Accordion type="single" collapsible className="border-b border-border">
       <AccordionItem value="feeds" className="border-b-0">
-        <AccordionTrigger className="py-4 font-mono text-[11px] font-medium uppercase tracking-[0.16em]">
+        <AccordionTrigger className="py-4 font-mono text-[11px] font-medium">
           DVR / XMLTV feeds
         </AccordionTrigger>
         <AccordionContent className="grid gap-5 pb-7">

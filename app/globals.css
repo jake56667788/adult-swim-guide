@@ -3,43 +3,85 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* [as] guide — master-control broadcast theme.
-   Pure black sheet, squared corners, hairline rules, one signal-red accent. */
+/* [as] guide — clean EPG theme.
+   Light by default, dark via the .dark class. Inter + JetBrains Mono,
+   hairline borders, one burnt-orange action colour, red reserved for live. */
 
 :root {
-  --radius: 0rem;
+  --radius: 0.5rem;
 
-  --background: oklch(0 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.11 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0 0 0);
-  --secondary: oklch(0.16 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.14 0 0);
-  --muted-foreground: oklch(0.63 0 0);
-  --accent: oklch(0.16 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.677 0.229 27);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 16%);
-  --ring: oklch(1 0 0 / 45%);
+  --background: #ffffff;
+  --foreground: #111113;
+  --card: #ffffff;
+  --card-foreground: #111113;
+  --popover: #ffffff;
+  --popover-foreground: #111113;
+  --primary: #111113;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #111113;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --accent: #f4f4f5;
+  --accent-foreground: #111113;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --ring: #c2410c;
 
-  /* Signal red — the only accent on the page. Live states only. */
-  --live: #ff3b30;
+  /* Burnt orange — buttons and focus. */
+  --brand: #c2410c;
+  --brand-hover: #9a3412;
+  --brand-foreground: #ffffff;
+  /* Live signal — on-air states only. */
+  --live: #dc2626;
 
-  --sidebar: oklch(0 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.985 0 0);
-  --sidebar-primary-foreground: oklch(0 0 0);
-  --sidebar-accent: oklch(0.14 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(1 0 0 / 45%);
+  --sidebar: #fafafa;
+  --sidebar-foreground: #111113;
+  --sidebar-primary: #111113;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ffffff;
+  --sidebar-accent-foreground: #111113;
+  --sidebar-border: #e4e4e7;
+  --sidebar-ring: #c2410c;
+
+  color-scheme: light;
+}
+
+.dark {
+  --background: #09090b;
+  --foreground: #fafafa;
+  --card: #16161a;
+  --card-foreground: #fafafa;
+  --popover: #16161a;
+  --popover-foreground: #fafafa;
+  --primary: #fafafa;
+  --primary-foreground: #09090b;
+  --secondary: #1f1f23;
+  --secondary-foreground: #fafafa;
+  --muted: #111114;
+  --muted-foreground: #a1a1aa;
+  --accent: #1f1f23;
+  --accent-foreground: #fafafa;
+  --destructive: #f87171;
+  --destructive-foreground: #09090b;
+  --border: #27272a;
+  --input: #27272a;
+  --ring: #ea580c;
+
+  --brand: #c2410c;
+  --brand-hover: #ea580c;
+  --live: #f87171;
+
+  --sidebar: #111114;
+  --sidebar-foreground: #fafafa;
+  --sidebar-primary: #fafafa;
+  --sidebar-primary-foreground: #09090b;
+  --sidebar-accent: #16161a;
+  --sidebar-accent-foreground: #fafafa;
+  --sidebar-border: #27272a;
+  --sidebar-ring: #ea580c;
 
   color-scheme: dark;
 }
@@ -79,9 +121,10 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-display: "Anton", "Arial Narrow", "Impact", sans-serif;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
 
   --animate-accordion-down: accordion-down 0.2s ease-out;
   --animate-accordion-up: accordion-up 0.2s ease-out;
@@ -113,20 +156,12 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
-    font-feature-settings: "cv11", "ss01";
+    font-feature-settings: "cv11", "ss03";
   }
   ::selection {
     background: var(--foreground);
     color: var(--background);
   }
-}
-
-/* Display type helper — Anton reads best slightly tracked, never faux-bold. */
-.font-display {
-  font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
 }
 
 /* Breathing live dot */
@@ -146,7 +181,7 @@
 /* Slim scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: oklch(0.28 0 0) transparent;
+  scrollbar-color: var(--border) transparent;
 }
 ::-webkit-scrollbar {
   width: 5px;
@@ -156,7 +191,7 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: oklch(0.28 0 0);
+  background: var(--border);
   border-radius: 0;
 }
 

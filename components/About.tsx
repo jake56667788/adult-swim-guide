@@ -149,7 +149,7 @@ export default function About({ slug }: { slug?: string }) {
       />
       <h2
         id="faq-head"
-        className="font-display text-3xl leading-none text-foreground focus-visible:outline-none md:text-4xl"
+        className="font-semibold tracking-tight text-3xl leading-none text-foreground focus-visible:outline-none md:text-4xl"
       >
         FAQ
         {name && <span className="sr-only"> about the {name} guide</span>}
@@ -168,7 +168,7 @@ export default function About({ slug }: { slug?: string }) {
         ))}
       </Accordion>
 
-      <h3 className="mt-8 font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+      <h3 className="mt-8 font-mono text-[10px] font-medium text-muted-foreground">
         All channels
       </h3>
       <nav aria-label="All channels" className="mt-3">
@@ -186,7 +186,7 @@ export default function About({ slug }: { slug?: string }) {
               </Link>
               <a
                 href={`/epg/${s}.xml`}
-                className="font-mono text-[10px] tracking-wider text-muted-foreground/60 uppercase transition-colors hover:text-foreground"
+                className="font-mono text-[10px] text-muted-foreground/60 transition-colors hover:text-foreground"
               >
                 XMLTV
               </a>
