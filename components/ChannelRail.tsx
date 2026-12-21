@@ -2,7 +2,9 @@
 
 import { memo, useEffect, useRef } from "react";
 import type { Show } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { cn, chNum } from "@/lib/utils";
 
 type Props = {
   shows: Show[];
@@ -55,9 +57,10 @@ const ChannelRail = memo(function ChannelRail({
     tabs[j].scrollIntoView({ block: "nearest", inline: "nearest" });
   };
 
-  const items = shows.map((s) => {
+  const items = shows.map((s, i) => {
     const on = s.slug === slug;
     const id = `${variant}-tab-${s.slug}`;
+    const num = chNum(i);
 
     if (variant === "strip") {
       return (
@@ -71,10 +74,15 @@ const ChannelRail = memo(function ChannelRail({
           tabIndex={on ? 0 : -1}
           onClick={() => onSelect(s.slug)}
           className={cn(
-            "shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink/40",
-            on ? "bg-surface-2 text-ink" : "text-ink-2 hover:text-ink",
+            "flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            on
+              ? "bg-accent text-accent-foreground"
+              : "text-muted-foreground hover:text-foreground",
           )}
         >
+          <span className="font-mono text-[10px] tabular-nums text-muted-foreground/60">
+            {num}
+          </span>
           {s.name}
         </button>
       );
@@ -91,13 +99,16 @@ const ChannelRail = memo(function ChannelRail({
         tabIndex={on ? 0 : -1}
         onClick={() => onSelect(s.slug)}
         className={cn(
-          "w-full rounded-lg px-3 py-2 text-left text-[13px] font-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ink/40",
+          "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
           on
-            ? "bg-surface-2 text-ink"
-            : "text-ink-2 hover:bg-surface hover:text-ink",
+            ? "bg-sidebar-accent text-sidebar-accent-foreground"
+            : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
         )}
       >
-        {s.name}
+        <span className="w-5 shrink-0 text-right font-mono text-[10px] tabular-nums text-muted-foreground/50">
+          {num}
+        </span>
+        <span className="min-w-0 truncate">{s.name}</span>
       </button>
     );
   });
@@ -107,7 +118,7 @@ const ChannelRail = memo(function ChannelRail({
       <nav
         aria-label="Channels"
         className={cn(
-          "sticky top-12 z-20 border-b border-line bg-bg lg:hidden",
+          "sticky top-14 z-30 border-b border-border bg-background/85 backdrop-blur-md lg:hidden",
           className,
         )}
       >
@@ -128,26 +139,42 @@ const ChannelRail = memo(function ChannelRail({
     <nav
       aria-label="Channels"
       className={cn(
-        "sticky top-12 hidden h-[calc(100vh-3rem)] w-56 shrink-0 flex-col border-r border-line bg-bg lg:flex",
+        "sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 flex-col border-r border-border bg-sidebar lg:flex",
         className,
       )}
     >
-      <div className="px-4 pb-3 pt-5">
-        <p className="text-[11px] font-medium uppercase tracking-wider text-ink-3">
-          Active
+      <div className="flex h-12 items-center px-4">
+        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          Channels
         </p>
+        <Badge
+          variant="secondary"
+          className="ml-auto h-5 px-1.5 font-mono text-[10px] tabular-nums"
+        >
+          {shows.length}
+        </Badge>
       </div>
-      <div
-        ref={listRef}
-        role="tablist"
-        aria-label="Channel"
-        onKeyDown={onKeyDown}
-        className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-6"
-      >
-        {items}
-      </div>
-      <div className="border-t border-line px-4 py-3">
-        <p className="text-[11px] text-ink-3">{shows.length} channels</p>
+      <ScrollArea className="flex-1">
+        <div
+          ref={listRef}
+          role="tablist"
+          aria-label="Channel"
+          onKeyDown={onKeyDown}
+          className="flex flex-col gap-0.5 px-2 pb-4"
+        >
+          {items}
+        </div>
+      </ScrollArea>
+      <div className="border-t border-border px-4 py-3">
+        <p className="text-xs text-muted-foreground/80">
+          {shows.length} Adult Swim 24/7 streams
+        </p>
+        <a
+          href="/epg.xml"
+          className="mt-1 block text-xs text-muted-foreground/60 underline-offset-4 transition-colors hover:text-foreground hover:underline"
+        >
+          XMLTV guide for DVRs
+        </a>
       </div>
     </nav>
   );

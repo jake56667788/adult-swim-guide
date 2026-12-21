@@ -2,12 +2,22 @@
 
 import { memo, useEffect, useState } from "react";
 import Link from "next/link";
-import { RotateCw } from "lucide-react";
-import { Button } from "./ui/button";
+import { Check, Github, RotateCw, X } from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { DEVICE_TZ, TIMEZONES, useTimeZone } from "@/lib/tz";
 
-export type SignalStatus = "loading" | "live" | "break";
 export type RefreshState = "idle" | "busy" | "done" | "failed";
 
 function Clock() {
@@ -21,7 +31,7 @@ function Clock() {
   return (
     <time
       dateTime={now?.toISOString()}
-      className="hidden text-[12px] tabular-nums text-ink-2 sm:block"
+      className="hidden text-sm tabular-nums text-muted-foreground sm:block"
       aria-hidden="true"
     >
       {now
@@ -38,24 +48,30 @@ function Clock() {
 function ZonePicker() {
   const { choice, setChoice } = useTimeZone();
   return (
-    <>
-      <label htmlFor="tz" className="sr-only">
-        Time zone
-      </label>
-      <select
-        id="tz"
-        value={choice}
-        onChange={(e) => setChoice(e.target.value)}
-        className="h-7 max-w-[9.5rem] rounded border border-line bg-bg px-1.5 text-[11px] text-ink-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink/40"
-      >
+    <Select value={choice} onValueChange={setChoice}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <SelectTrigger
+            size="sm"
+            aria-label="Time zone"
+            className="h-8 max-w-[9.5rem] gap-1.5 bg-muted/50 px-2.5 text-xs shadow-none"
+          >
+            <SelectValue />
+          </SelectTrigger>
+        </TooltipTrigger>
+        <TooltipContent>Guide time zone</TooltipContent>
+      </Tooltip>
+      <SelectContent align="end">
         {TIMEZONES.map((z) => (
-          <option key={z.value} value={z.value}>
+          <SelectItem key={z.value} value={z.value} className="text-xs">
             {z.label}
-          </option>
+          </SelectItem>
         ))}
-        <option value={DEVICE_TZ}>Device time</option>
-      </select>
-    </>
+        <SelectItem value={DEVICE_TZ} className="text-xs">
+          Device time
+        </SelectItem>
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -63,40 +79,78 @@ const TopBar = memo(function TopBar({
   refreshState,
   onRefresh,
 }: {
-  status?: SignalStatus;
   refreshState: RefreshState;
   onRefresh: () => void;
 }) {
+  const refreshLabel =
+    refreshState === "busy"
+      ? "Refreshing"
+      : refreshState === "done"
+        ? "Updated"
+        : refreshState === "failed"
+          ? "Failed"
+          : "Refresh";
+
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-bg">
-      <div className="mx-auto flex h-12 max-w-[1440px] items-center justify-between gap-4 px-4 md:px-5">
+    <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
+      <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-5">
         <Link
           href="/"
-          className="rounded text-[14px] font-semibold tracking-tight text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink/40"
+          className="rounded-md text-[15px] font-semibold tracking-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
-          as<span className="font-normal text-ink-3"> guide</span>
+          [as]{" "}
+          <span className="font-normal text-muted-foreground">guide</span>
         </Link>
-        <div className="flex items-center gap-3 md:gap-4">
+
+        <div className="flex items-center gap-2 md:gap-2.5">
           <Clock />
+          <Separator orientation="vertical" className="mx-0.5 hidden h-4 sm:block" />
           <ZonePicker />
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onRefresh}
-            disabled={refreshState === "busy"}
-            className="h-7 gap-1.5 px-2 text-[11px]"
-          >
-            <RotateCw
-              className={cn("size-3.5", refreshState === "busy" && "animate-spin")}
-            />
-            {refreshState === "busy"
-              ? "Refreshing"
-              : refreshState === "done"
-                ? "Updated"
-                : refreshState === "failed"
-                  ? "Failed"
-                  : "Refresh"}
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onRefresh}
+                disabled={refreshState === "busy"}
+                aria-live="polite"
+                className={cn(
+                  "h-8 gap-1.5 px-2.5 text-xs",
+                  refreshState === "failed" && "text-destructive",
+                )}
+              >
+                {refreshState === "busy" || refreshState === "idle" ? (
+                  <RotateCw
+                    className={cn(
+                      "size-3.5",
+                      refreshState === "busy" && "animate-spin",
+                    )}
+                  />
+                ) : refreshState === "done" ? (
+                  <Check className="size-3.5" />
+                ) : (
+                  <X className="size-3.5" />
+                )}
+                {refreshLabel}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Re-fetch this channel&rsquo;s schedule</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon-sm" asChild>
+                <a
+                  href="https://github.com/jake56667788/adult-swim-guide"
+                  target="_blank"
+                  rel="noopener"
+                  aria-label="Source on GitHub"
+                >
+                  <Github className="size-4" />
+                </a>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Source on GitHub</TooltipContent>
+          </Tooltip>
         </div>
       </div>
     </header>
