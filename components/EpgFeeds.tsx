@@ -1,17 +1,13 @@
 "use client";
 
-import { memo, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FALLBACK_SHOWS } from "@/lib/meta";
+import { chNum } from "@/lib/utils";
 
 function FeedRow({
   id,
@@ -76,34 +72,40 @@ function FeedRow({
   );
 }
 
-const EpgFeeds = memo(function EpgFeeds({ slug }: { slug: string }) {
+export default function EpgFeeds() {
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
   return (
-    <Accordion type="single" collapsible className="border-b border-border">
-      <AccordionItem value="feeds" className="border-b-0">
-        <AccordionTrigger className="py-4 font-mono text-[11px] font-medium">
-          DVR / XMLTV feeds
-        </AccordionTrigger>
-        <AccordionContent className="grid gap-5 pb-7">
-          <p className="max-w-[56ch] text-[13px] leading-relaxed text-muted-foreground">
-            Paste one of these XMLTV guide addresses into your DVR or Live&nbsp;TV
-            settings.
-          </p>
-          <FeedRow
-            id="epg-all"
-            label="All channels"
-            value={origin ? `${origin}/epg.xml` : ""}
-          />
-          <FeedRow
-            id="epg-one"
-            label="This channel only"
-            value={origin ? `${origin}/epg/${slug}.xml` : ""}
-          />
-        </AccordionContent>
-      </AccordionItem>
-    </Accordion>
+    <section aria-labelledby="feeds-head" className="pb-10 pt-9">
+      <h1
+        id="feeds-head"
+        className="text-3xl font-semibold leading-none tracking-tight md:text-4xl"
+      >
+        XMLTV feeds
+      </h1>
+      <p className="mt-3 max-w-[56ch] text-[13px] leading-relaxed text-muted-foreground">
+        Paste an XMLTV guide address into your DVR or Live&nbsp;TV settings. Use
+        the all-channels feed for a full lineup, or a single channel&rsquo;s feed
+        for just that stream.
+      </p>
+      <div className="mt-6 max-w-xl">
+        <FeedRow
+          id="epg-all"
+          label="All channels"
+          value={origin ? `${origin}/epg.xml` : ""}
+        />
+      </div>
+      <ul className="mt-8 grid max-w-xl gap-5">
+        {FALLBACK_SHOWS.map((s, i) => (
+          <li key={s.slug}>
+            <FeedRow
+              id={`epg-${s.slug}`}
+              label={`${chNum(i)}  ${s.name}`}
+              value={origin ? `${origin}/epg/${s.slug}.xml` : ""}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
-});
-
-export default EpgFeeds;
+}

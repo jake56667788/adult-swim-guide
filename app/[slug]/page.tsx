@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import GuideApp from "@/components/GuideApp";
-import About from "@/components/About";
 import { CHANNEL_NAMES } from "@/lib/meta";
 import { pageMeta, ROOT_DESCRIPTION, ROOT_TITLE } from "@/lib/site";
 
@@ -34,9 +33,5 @@ export default async function ChannelPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  return (
-    <GuideApp initialSlug={slug}>
-      <About slug={slug} />
-    </GuideApp>
-  );
+  return <GuideApp initialSlug={slug} />;
 }

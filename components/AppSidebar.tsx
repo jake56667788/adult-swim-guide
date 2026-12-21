@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Github, Menu, RotateCw, X } from "lucide-react";
+import { Check, CircleHelp, Github, Menu, Rss, RotateCw, X } from "lucide-react";
 import { toast } from "sonner";
 
 import type { Show } from "@/lib/api";
@@ -19,12 +19,16 @@ import { cn, chNum } from "@/lib/utils";
 
 export type RefreshState = "idle" | "busy" | "done" | "failed";
 
+export type SidebarPage = "faq" | "feeds";
+
 type Props = {
   shows: Show[];
+  // Channel being viewed. Empty on the FAQ and feeds pages.
   slug: string;
+  page?: SidebarPage;
   onSelect: (slug: string) => void;
-  refreshState: RefreshState;
-  onRefresh: () => void;
+  refreshState?: RefreshState;
+  onRefresh?: () => void;
 };
 
 /* Device-local clock; seconds tick in mono. */
@@ -53,10 +57,10 @@ function Clock() {
   );
 }
 
-function CopyXmltv() {
+function CopyXmltv({ slug }: { slug: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    const url = `${location.origin}/epg.xml`;
+    const url = `${location.origin}${slug ? `/epg/${slug}.xml` : "/epg.xml"}`;
     try {
       await navigator.clipboard.writeText(url);
       toast.success("XMLTV URL copied", { description: url });
@@ -70,7 +74,7 @@ function CopyXmltv() {
     <Button
       type="button"
       onClick={copy}
-      className="w-full bg-brand text-white hover:bg-brand-hover"
+      className="w-full"
     >
       {copied ? <Check /> : null}
       {copied ? "Copied" : "Copy XMLTV"}
@@ -81,8 +85,9 @@ function CopyXmltv() {
 function SidebarBody({
   shows,
   slug,
+  page,
   onSelect,
-  refreshState,
+  refreshState = "idle",
   onRefresh,
 }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
@@ -155,19 +160,12 @@ function SidebarBody({
                 tabIndex={on ? 0 : -1}
                 onClick={() => onSelect(s.slug)}
                 className={cn(
-                  "group relative flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                  "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
                   on
                     ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
                     : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
                 )}
               >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-brand transition-opacity",
-                    on ? "opacity-100" : "opacity-0",
-                  )}
-                />
                 <span className="w-5 shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
                   {chNum(i)}
                 </span>
@@ -178,8 +176,34 @@ function SidebarBody({
         </div>
       </ScrollArea>
 
+      <nav
+        aria-label="Guide info"
+        className="flex flex-col gap-0.5 border-t border-sidebar-border px-3 py-3"
+      >
+        {[
+          { href: "/feeds", id: "feeds" as const, label: "XMLTV feeds", Icon: Rss },
+          { href: "/faq", id: "faq" as const, label: "FAQ", Icon: CircleHelp },
+        ].map(({ href, id, label, Icon }) => (
+          <Link
+            key={id}
+            href={href}
+            aria-current={page === id ? "page" : undefined}
+            className={cn(
+              "flex items-center gap-3 rounded-md px-3 py-2 text-sm outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              page === id
+                ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+            )}
+          >
+            <Icon className="size-4 shrink-0" aria-hidden="true" />
+            {label}
+          </Link>
+        ))}
+      </nav>
+
       <div className="flex flex-col gap-2 border-t border-sidebar-border p-4">
-        <CopyXmltv />
+        <CopyXmltv slug={slug} />
+        {onRefresh && (
         <Button
           type="button"
           variant="outline"
@@ -200,6 +224,7 @@ function SidebarBody({
           )}
           {refreshLabel}
         </Button>
+        )}
         <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
           <span>Jellyfin &middot; Plex &middot; TiviMate</span>
           <a
@@ -219,7 +244,12 @@ function SidebarBody({
 
 const AppSidebar = memo(function AppSidebar(props: Props) {
   const [open, setOpen] = useState(false);
-  const current = props.shows.find((s) => s.slug === props.slug)?.name;
+  const current =
+    props.page === "faq"
+      ? "FAQ"
+      : props.page === "feeds"
+        ? "XMLTV feeds"
+        : props.shows.find((s) => s.slug === props.slug)?.name;
 
   return (
     <>

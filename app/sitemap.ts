@@ -9,6 +9,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "daily",
       priority: 1,
     },
+    {
+      url: `${SITE_URL}/feeds`,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    },
+    {
+      url: `${SITE_URL}/faq`,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    },
     ...Object.keys(CHANNEL_NAMES).map((slug) => ({
       url: `${SITE_URL}/${slug}`,
       changeFrequency: "daily" as const,

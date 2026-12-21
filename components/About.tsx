@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
 import {
   Accordion,
   AccordionContent,
@@ -8,10 +7,7 @@ import {
 } from "@/components/ui/accordion";
 import { CHANNEL_NAMES } from "@/lib/meta";
 import { ROOT_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
-import { chNum } from "@/lib/utils";
 
-const linkCls =
-  "text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-muted-foreground";
 const olCls = "mt-3 list-decimal space-y-1.5 pl-5";
 
 const CHANNEL_COUNT = Object.keys(CHANNEL_NAMES).length;
@@ -42,10 +38,10 @@ const FAQS: { q: string; a: ReactNode }[] = [
     q: "Where do I find the guide URL?",
     a: (
       <p>
-        Open DVR / XMLTV feeds above and copy an address. Use the all-channels
-        address to add every channel, or the single-channel address for the
-        channel you are viewing. Every channel also has its own XMLTV link in
-        the list at the bottom of this page.
+        Open XMLTV feeds in the sidebar and copy an address. Use the
+        all-channels address to add every channel, or a single-channel address
+        for one channel. The Copy XMLTV button in the sidebar copies the
+        address for the channel you are viewing.
       </p>
     ),
   },
@@ -55,7 +51,7 @@ const FAQS: { q: string; a: ReactNode }[] = [
       <ol className={olCls}>
         <li>Open the Jellyfin Dashboard and go to Live TV.</li>
         <li>Under TV Guide Data Providers, add a provider and choose XMLTV.</li>
-        <li>Paste an XMLTV URL from DVR / XMLTV feeds above and save.</li>
+        <li>Paste an XMLTV URL from the XMLTV feeds page and save.</li>
         <li>
           Refresh guide data. Menu names can differ slightly between versions.
         </li>
@@ -95,7 +91,7 @@ const FAQS: { q: string; a: ReactNode }[] = [
       <p>
         Just the feed URL. No account, key or subscription is required, and the
         guide refreshes itself. Channels are numbered in the same order as the
-        list below, so DVR channel numbers stay stable.
+        sidebar, so DVR channel numbers stay stable.
       </p>
     ),
   },
@@ -113,8 +109,8 @@ const FAQS: { q: string; a: ReactNode }[] = [
     q: "Which channels are included?",
     a: (
       <p>
-        All {CHANNEL_COUNT} Adult Swim 24/7 streams, listed at the bottom of
-        this page.
+        All {CHANNEL_COUNT} Adult Swim 24/7 streams, listed in the sidebar and on
+        the XMLTV feeds page.
       </p>
     ),
   },
@@ -139,7 +135,7 @@ export default function About({ slug }: { slug?: string }) {
   return (
     <section
       aria-labelledby="faq-head"
-      className="pb-2 pt-9 text-[13px] leading-relaxed text-muted-foreground"
+      className="pb-10 pt-9 text-[13px] leading-relaxed text-muted-foreground"
     >
       <script
         type="application/ld+json"
@@ -168,32 +164,6 @@ export default function About({ slug }: { slug?: string }) {
         ))}
       </Accordion>
 
-      <h3 className="mt-8 font-mono text-[10px] font-medium text-muted-foreground">
-        All channels
-      </h3>
-      <nav aria-label="All channels" className="mt-3">
-        <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-          {Object.entries(CHANNEL_NAMES).map(([s, n], i) => (
-            <li key={s} className="flex flex-wrap items-baseline gap-x-3">
-              <span
-                aria-hidden="true"
-                className="shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground/50"
-              >
-                {chNum(i)}
-              </span>
-              <Link href={`/${s}`} className={linkCls}>
-                {n}
-              </Link>
-              <a
-                href={`/epg/${s}.xml`}
-                className="font-mono text-[10px] text-muted-foreground/60 transition-colors hover:text-foreground"
-              >
-                XMLTV
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
     </section>
   );
 }
