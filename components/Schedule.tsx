@@ -305,10 +305,10 @@ const Schedule = memo(function Schedule({
                             {ep.episodeName}
                           </span>
                           {on && (
-                            <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] font-medium text-live">
+                            <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] font-medium text-foreground">
                               <span
                                 aria-hidden="true"
-                                className="live-dot size-1 rounded-full bg-live"
+                                className="live-dot size-1.5 rounded-full bg-foreground"
                               />
                               On now
                             </span>
@@ -368,10 +368,10 @@ const Schedule = memo(function Schedule({
                     {selected.duration} min
                   </Badge>
                   {isOnAir(selected) && (
-                    <Badge className="gap-1.5 bg-live font-mono text-[10px] font-medium text-white">
+                    <Badge className="gap-1.5 bg-foreground font-mono text-[10px] font-medium text-background">
                       <span
                         aria-hidden="true"
-                        className="size-1.5 rounded-full bg-white"
+                        className="size-1.5 rounded-full bg-background"
                       />
                       On now
                     </Badge>

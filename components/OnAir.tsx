@@ -174,10 +174,10 @@ const OnAir = memo(function OnAir({
             <Progress
               value={pct}
               aria-label="Episode progress"
-              className="h-[3px] rounded-lg bg-white/10 [&>div]:rounded-lg [&>div]:bg-live"
+              className="h-[3px] rounded-lg bg-white/10 [&>div]:rounded-lg [&>div]:bg-foreground"
             />
             <div className="mt-3 flex justify-between font-mono text-[10px] tabular-nums text-muted-foreground">
-              <span className={cn(minsLeft > 0 && "text-live")}>
+              <span>
                 {minsLeft > 0 ? `${minsLeft} min left` : "Wrapping up"}
               </span>
               <span>Ends {fmtTime(end, tz)}</span>
@@ -185,22 +185,20 @@ const OnAir = memo(function OnAir({
           </div>
 
           {upNext && (
-            <div className="mt-8 border-t border-border pt-4">
-              <p className="font-mono text-[10px] font-medium text-muted-foreground">
-                Up next
-              </p>
-              <div className="mt-3 flex min-w-0 items-center gap-3">
-                {thumb ? (
-                  <Thumb src={thumb} className="aspect-video w-24" />
-                ) : null}
-                <div className="min-w-0">
-                  <p className="text-sm font-medium leading-snug text-balance">
-                    {upNext.episodeName}
-                  </p>
-                  <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
+            <div className="mt-8 flex max-w-md min-w-0 items-center gap-4 rounded-lg border border-border bg-card p-3">
+              {thumb ? (
+                <Thumb src={thumb} className="aspect-video w-28 shrink-0 rounded-md" />
+              ) : null}
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">
+                  Up next &middot;{" "}
+                  <span className="tabular-nums">
                     {fmtTime(upNext.startTime, tz)}
-                  </p>
-                </div>
+                  </span>
+                </p>
+                <p className="mt-1 text-sm font-medium leading-snug text-balance">
+                  {upNext.episodeName}
+                </p>
               </div>
             </div>
           )}

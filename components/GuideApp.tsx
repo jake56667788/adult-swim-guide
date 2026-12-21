@@ -17,8 +17,6 @@ import { chNum } from "@/lib/utils";
 import AppSidebar, { type RefreshState } from "./AppSidebar";
 import OnAir from "./OnAir";
 import Schedule from "./Schedule";
-import EpgFeeds from "./EpgFeeds";
-import Footer from "./Footer";
 
 export default function GuideApp({
   initialSlug,
@@ -338,9 +336,7 @@ export default function GuideApp({
               onHours={onHours}
               onRetry={() => loadSchedule(slugRef.current, hoursRef.current)}
             />
-            <EpgFeeds slug={slug} />
             {children}
-            <Footer lastUpdated={current?.last_updated ?? null} />
           </div>
         </main>
       </div>
