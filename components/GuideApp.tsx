@@ -14,8 +14,7 @@ import type { CurrentResponse, ScheduleResponse, Show } from "@/lib/api";
 import { loadArt, type ArtMap } from "@/lib/art";
 import { channelName, FALLBACK_SHOWS } from "@/lib/meta";
 import { chNum } from "@/lib/utils";
-import TopBar, { type RefreshState } from "./TopBar";
-import ChannelRail from "./ChannelRail";
+import AppSidebar, { type RefreshState } from "./AppSidebar";
 import OnAir from "./OnAir";
 import Schedule from "./Schedule";
 import EpgFeeds from "./EpgFeeds";
@@ -295,15 +294,19 @@ export default function GuideApp({
   const chLabel = chIdx >= 0 ? chNum(chIdx) : "";
 
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="min-h-dvh bg-background lg:flex">
       <a href="#schedule-head" className="skip">
         Skip to schedule
       </a>
-      <TopBar refreshState={refreshState} onRefresh={onRefresh} />
-      <ChannelRail variant="strip" shows={shows} slug={slug} onSelect={goTo} />
-      <div className="mx-auto flex w-full max-w-[1440px]">
-        <ChannelRail variant="rail" shows={shows} slug={slug} onSelect={goTo} />
-        <main id="main" className="min-w-0 flex-1">
+      <AppSidebar
+        shows={shows}
+        slug={slug}
+        onSelect={goTo}
+        refreshState={refreshState}
+        onRefresh={onRefresh}
+      />
+      <div className="min-w-0 flex-1">
+        <main id="main" className="min-w-0">
           <div
             id="panel"
             role="tabpanel"
