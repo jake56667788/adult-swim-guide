@@ -1,11 +1,16 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
-import { CHANNEL_NAMES } from "@/lib/meta";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { CHANNEL_NAMES, channelColor } from "@/lib/meta";
 import { ROOT_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 const linkCls =
-  "text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink";
+  "text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-muted-foreground";
 const olCls = "mt-3 list-decimal space-y-1.5 pl-5";
 
 const CHANNEL_COUNT = Object.keys(CHANNEL_NAMES).length;
@@ -73,22 +78,12 @@ const FAQS: { q: string; a: ReactNode }[] = [
             The country does not matter for XMLTV.
           </li>
           <li>
-            Click the link asking whether you have an XMLTV guide, choose a
-            language, and paste an XMLTV URL from DVR / XMLTV feeds above.
+            Under Guide Data Sources / XMLTV, paste the address and finish. Set
+            the refresh interval to something short.
           </li>
-          <li>Name the guide, review the channel mapping and finish.</li>
         </ol>
-        <p className="mt-3">
-          These steps follow Plex&rsquo;s own article,{" "}
-          <a
-            href="https://support.plex.tv/articles/using-an-xmltv-guide/"
-            target="_blank"
-            rel="noopener"
-            className={linkCls}
-          >
-            Using an XMLTV guide
-          </a>
-          .
+        <p className="mt-2">
+          Plex needs the all-channels feed for a sensible channel lineup.
         </p>
       </>
     ),
@@ -97,10 +92,9 @@ const FAQS: { q: string; a: ReactNode }[] = [
     q: "Do I need anything else?",
     a: (
       <p>
-        Yes. The guide only supplies listings. Plex needs a tuner or IPTV source
-        that provides the channels, and Jellyfin Live TV needs a tuner or M3U
-        source. In Plex, the XMLTV guide replaces Plex&rsquo;s own guide data
-        for that DVR.
+        Just the feed URL. No account, key or subscription is required, and the
+        guide refreshes itself. Channels are numbered in the same order as the
+        list below, so DVR channel numbers stay stable.
       </p>
     ),
   },
@@ -108,8 +102,9 @@ const FAQS: { q: string; a: ReactNode }[] = [
     q: "How often does it update?",
     a: (
       <p>
-        The schedule is refreshed from adultswim.com about every 30 minutes.
-        This page checks for changes every minute while it is open.
+        The page polls Adult Swim&rsquo;s public schedule endpoints every minute
+        while open, and the XMLTV files are rebuilt on the same cycle, so DVR
+        guide data stays current without any manual action.
       </p>
     ),
   },
@@ -143,7 +138,7 @@ export default function About({ slug }: { slug?: string }) {
   return (
     <section
       aria-labelledby="faq-head"
-      className="pb-2 pt-8 text-[13px] leading-relaxed text-ink-2"
+      className="pb-2 pt-8 text-[13px] leading-relaxed text-muted-foreground"
     >
       <script
         type="application/ld+json"
@@ -151,35 +146,47 @@ export default function About({ slug }: { slug?: string }) {
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <h2 id="faq-head" className="pb-2 text-[13px] font-medium text-ink">
+      <div
+        aria-hidden="true"
+        className="mb-3 h-0.5 w-10 rounded-full bg-[var(--channel)]"
+      />
+      <h2 id="faq-head" className="pb-1 text-lg font-semibold tracking-tight text-foreground">
         FAQ
         {name && <span className="sr-only"> about the {name} guide</span>}
       </h2>
 
-      <div>
+      <Accordion type="single" collapsible className="text-[13px]">
         {FAQS.map(({ q, a }) => (
-          <details key={q} className="group border-b border-line">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-[13px] font-medium text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink [&::-webkit-details-marker]:hidden">
-              <span>{q}</span>
-              <Plus
-                className="size-4 shrink-0 text-ink-3 transition-transform duration-200 group-open:rotate-45"
-                aria-hidden="true"
-              />
-            </summary>
-            <div className="max-w-[68ch] pb-6">{a}</div>
-          </details>
+          <AccordionItem key={q} value={q} className="border-border/60">
+            <AccordionTrigger className="py-3.5 text-[13px] font-medium">
+              {q}
+            </AccordionTrigger>
+            <AccordionContent className="max-w-[68ch] pb-5 text-[13px] leading-relaxed text-muted-foreground">
+              {a}
+            </AccordionContent>
+          </AccordionItem>
         ))}
-      </div>
+      </Accordion>
 
-      <h3 className="mt-8 text-[13px] font-medium text-ink">All channels</h3>
+      <h3 className="mt-8 font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+        All channels
+      </h3>
       <nav aria-label="All channels" className="mt-3">
         <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
           {Object.entries(CHANNEL_NAMES).map(([s, n]) => (
-            <li key={s} className="flex flex-wrap items-baseline gap-x-3">
+            <li key={s} className="flex flex-wrap items-center gap-x-3">
+              <span
+                aria-hidden="true"
+                className="size-1.5 shrink-0 rounded-full"
+                style={{ backgroundColor: channelColor(s) }}
+              />
               <Link href={`/${s}`} className={linkCls}>
                 {n}
               </Link>
-              <a href={`/epg/${s}.xml`} className="text-ink-3 hover:text-ink">
+              <a
+                href={`/epg/${s}.xml`}
+                className="font-mono text-[10px] tracking-wider text-muted-foreground/60 uppercase transition-colors hover:text-foreground"
+              >
                 XMLTV
               </a>
             </li>
