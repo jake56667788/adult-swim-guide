@@ -20,6 +20,7 @@ import { DEVICE_TZ, TIMEZONES, useTimeZone } from "@/lib/tz";
 
 export type RefreshState = "idle" | "busy" | "done" | "failed";
 
+/* Master-control clock: seconds tick in mono. */
 function Clock() {
   const { timeZone } = useTimeZone();
   const [now, setNow] = useState<Date | null>(null);
@@ -36,11 +37,12 @@ function Clock() {
     >
       {now
         ? now.toLocaleTimeString([], {
-            hour: "numeric",
+            hour: "2-digit",
             minute: "2-digit",
+            second: "2-digit",
             timeZone,
           })
-        : "--:--"}
+        : "--:--:--"}
     </time>
   );
 }
@@ -54,7 +56,7 @@ function ZonePicker() {
           <SelectTrigger
             size="sm"
             aria-label="Time zone"
-            className="h-8 max-w-[9.5rem] gap-1.5 bg-muted/50 px-2.5 text-xs shadow-none"
+            className="h-8 max-w-[7.5rem] gap-1 bg-transparent px-2 text-[11px] shadow-none sm:max-w-[9.5rem] sm:gap-1.5 sm:px-2.5 sm:text-xs"
           >
             <SelectValue />
           </SelectTrigger>
@@ -92,21 +94,21 @@ const TopBar = memo(function TopBar({
           : "Refresh";
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-border bg-background">
       <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-5">
         <Link
           href="/"
-          className="flex items-center gap-2 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="group flex items-center gap-2.5 rounded-none outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
-          <span className="grid h-6 place-items-center rounded-[5px] border border-border bg-card px-1.5 font-mono text-[11px] font-bold tracking-tighter">
+          <span className="bg-primary px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-tighter text-primary-foreground transition-opacity group-hover:opacity-80">
             [as]
           </span>
-          <span className="text-[15px] font-semibold tracking-tight">guide</span>
+          <span className="font-display text-[17px] leading-none">Guide</span>
         </Link>
 
-        <div className="flex items-center gap-2 md:gap-2.5">
+        <div className="flex items-center gap-1.5 md:gap-2">
           <Clock />
-          <Separator orientation="vertical" className="mx-0.5 hidden h-4 sm:block" />
+          <Separator orientation="vertical" className="mx-1 hidden h-4 sm:block" />
           <ZonePicker />
           <Tooltip>
             <TooltipTrigger asChild>
@@ -133,14 +135,14 @@ const TopBar = memo(function TopBar({
                 ) : (
                   <X className="size-3.5" />
                 )}
-                {refreshLabel}
+                <span className="hidden sm:inline">{refreshLabel}</span>
               </Button>
             </TooltipTrigger>
             <TooltipContent>Re-fetch this channel&rsquo;s schedule</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon-sm" asChild>
+              <Button variant="ghost" size="icon-sm" asChild className="hidden sm:inline-flex">
                 <a
                   href="https://github.com/jake56667788/adult-swim-guide"
                   target="_blank"

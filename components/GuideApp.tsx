@@ -5,7 +5,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
@@ -13,7 +12,7 @@ import { toast } from "sonner";
 import { fetchCurrent, fetchSchedule, fetchShows, refreshShow } from "@/lib/api";
 import type { CurrentResponse, ScheduleResponse, Show } from "@/lib/api";
 import { loadArt, type ArtMap } from "@/lib/art";
-import { channelColor, channelName, FALLBACK_SHOWS } from "@/lib/meta";
+import { channelName, FALLBACK_SHOWS } from "@/lib/meta";
 import { chNum } from "@/lib/utils";
 import TopBar, { type RefreshState } from "./TopBar";
 import ChannelRail from "./ChannelRail";
@@ -296,10 +295,7 @@ export default function GuideApp({
   const chLabel = chIdx >= 0 ? chNum(chIdx) : "";
 
   return (
-    <div
-      className="min-h-dvh bg-background"
-      style={{ "--channel": channelColor(slug) } as CSSProperties}
-    >
+    <div className="min-h-dvh bg-background">
       <a href="#schedule-head" className="skip">
         Skip to schedule
       </a>
@@ -312,7 +308,7 @@ export default function GuideApp({
             id="panel"
             role="tabpanel"
             aria-label={showName || "Channel"}
-            className="mx-auto max-w-[880px] px-4 md:px-8"
+            className="mx-auto max-w-[920px] px-4 md:px-10"
           >
             <OnAir
               slug={slug}

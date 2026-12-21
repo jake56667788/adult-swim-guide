@@ -6,8 +6,9 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { CHANNEL_NAMES, channelColor } from "@/lib/meta";
+import { CHANNEL_NAMES } from "@/lib/meta";
 import { ROOT_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+import { chNum } from "@/lib/utils";
 
 const linkCls =
   "text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-muted-foreground";
@@ -138,7 +139,7 @@ export default function About({ slug }: { slug?: string }) {
   return (
     <section
       aria-labelledby="faq-head"
-      className="pb-2 pt-8 text-[13px] leading-relaxed text-muted-foreground"
+      className="pb-2 pt-9 text-[13px] leading-relaxed text-muted-foreground"
     >
       <script
         type="application/ld+json"
@@ -146,11 +147,10 @@ export default function About({ slug }: { slug?: string }) {
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <div
-        aria-hidden="true"
-        className="mb-3 h-0.5 w-10 rounded-full bg-[var(--channel)]"
-      />
-      <h2 id="faq-head" className="pb-1 text-lg font-semibold tracking-tight text-foreground">
+      <h2
+        id="faq-head"
+        className="font-display text-3xl leading-none text-foreground focus-visible:outline-none md:text-4xl"
+      >
         FAQ
         {name && <span className="sr-only"> about the {name} guide</span>}
       </h2>
@@ -173,13 +173,14 @@ export default function About({ slug }: { slug?: string }) {
       </h3>
       <nav aria-label="All channels" className="mt-3">
         <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-          {Object.entries(CHANNEL_NAMES).map(([s, n]) => (
-            <li key={s} className="flex flex-wrap items-center gap-x-3">
+          {Object.entries(CHANNEL_NAMES).map(([s, n], i) => (
+            <li key={s} className="flex flex-wrap items-baseline gap-x-3">
               <span
                 aria-hidden="true"
-                className="size-1.5 shrink-0 rounded-full"
-                style={{ backgroundColor: channelColor(s) }}
-              />
+                className="shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground/50"
+              >
+                {chNum(i)}
+              </span>
               <Link href={`/${s}`} className={linkCls}>
                 {n}
               </Link>

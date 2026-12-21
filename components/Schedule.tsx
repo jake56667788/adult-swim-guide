@@ -133,22 +133,18 @@ const Schedule = memo(function Schedule({
   return (
     <section
       aria-labelledby="schedule-head"
-      className="border-t border-border pb-4 pt-8"
+      className="border-b border-border pb-10 pt-9"
     >
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
         <div>
-          <div
-            aria-hidden="true"
-            className="mb-3 h-0.5 w-10 rounded-full bg-[var(--channel)]"
-          />
           <h2
             id="schedule-head"
             tabIndex={-1}
-            className="text-xl font-semibold tracking-tight focus-visible:outline-none"
+            className="font-display text-3xl leading-none focus-visible:outline-none md:text-4xl"
           >
             Schedule
           </h2>
-          <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
+          <p className="mt-2.5 font-mono text-[11px] uppercase tracking-[0.14em] tabular-nums text-muted-foreground">
             {episodes.length} episodes &middot; next {hours}h
           </p>
         </div>
@@ -158,13 +154,17 @@ const Schedule = memo(function Schedule({
             onValueChange={(v) => onHours(Number(v))}
             className="gap-0"
           >
-            <TabsList aria-label="Time range">
+            <TabsList aria-label="Time range" className="bg-white/[0.04]">
               {[
                 { value: 6, label: "6h" },
                 { value: 12, label: "12h" },
                 { value: 24, label: "24h" },
               ].map((o) => (
-                <TabsTrigger key={o.value} value={String(o.value)} className="px-3">
+                <TabsTrigger
+                  key={o.value}
+                  value={String(o.value)}
+                  className="px-3 font-mono text-[11px] tracking-wider data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                >
                   {o.label}
                 </TabsTrigger>
               ))}
@@ -180,21 +180,21 @@ const Schedule = memo(function Schedule({
               placeholder="Search episodes"
               autoComplete="off"
               spellCheck={false}
-              className="pl-9 pr-8 [&::-webkit-search-cancel-button]:hidden"
+              className="rounded-none border-border bg-white/[0.04] pl-9 pr-8 [&::-webkit-search-cancel-button]:hidden"
             />
           </div>
         </div>
       </div>
 
       {loading && !episodes.length ? (
-        <div className="mt-5" aria-hidden="true">
+        <div className="mt-6" aria-hidden="true">
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
               className="flex items-center gap-4 border-b border-border py-3"
             >
               <Skeleton className="h-7 w-10" />
-              <Skeleton className="h-12 w-20 rounded-md" />
+              <Skeleton className="h-12 w-20" />
               <div className="flex-1">
                 <Skeleton className="h-3.5 w-2/5" />
                 <Skeleton className="mt-2 h-3 w-20" />
@@ -232,7 +232,7 @@ const Schedule = memo(function Schedule({
           )}
         </p>
       ) : (
-        <Table className="mt-3 table-fixed">
+        <Table className="mt-4 table-fixed">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className={cn(headCls, "w-16")}>Time</TableHead>
@@ -247,12 +247,12 @@ const Schedule = memo(function Schedule({
               if (row.type === "day") {
                 return (
                   <TableRow key={`d-${row.ms}-${i}`} className="hover:bg-transparent">
-                    <TableCell colSpan={3} className="pb-2 pt-6">
+                    <TableCell colSpan={3} className="pb-3 pt-6">
                       <div className="flex items-baseline justify-between gap-4">
-                        <span className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-foreground">
+                        <span className="font-display text-2xl leading-none">
                           {fmtDay(row.ms, timeZone)}
                         </span>
-                        <span className="font-mono text-[11px] tabular-nums text-muted-foreground/70">
+                        <span className="font-mono text-[11px] uppercase tracking-[0.14em] tabular-nums text-muted-foreground/70">
                           {fmtDate(row.ms, timeZone)}
                         </span>
                       </div>
@@ -263,7 +263,7 @@ const Schedule = memo(function Schedule({
               if (row.type === "gap") {
                 return (
                   <TableRow key={`g-${i}`} className="hover:bg-transparent">
-                    <TableCell colSpan={3} className="py-1">
+                    <TableCell colSpan={3} className="py-1.5">
                       <span className="block text-center font-mono text-[10px] tracking-wide text-muted-foreground/50">
                         &mdash;&nbsp;&nbsp;{row.label}&nbsp;&nbsp;&mdash;
                       </span>
@@ -284,20 +284,20 @@ const Schedule = memo(function Schedule({
                   tabIndex={0}
                   aria-haspopup="dialog"
                   aria-label={`${ep.episodeName} details`}
-                  className={cn("cursor-pointer", on && "bg-muted/30")}
+                  className={cn("cursor-pointer", on && "bg-white/[0.05]")}
                 >
-                  <TableCell className="py-2.5 align-top">
-                    <div className="font-mono text-[13px] font-medium tabular-nums leading-none">
+                  <TableCell className="py-3 align-top">
+                    <div className="font-mono text-[14px] font-medium tabular-nums leading-none">
                       {t.hm}
                     </div>
-                    <div className="mt-1 font-mono text-[9px] uppercase leading-none text-muted-foreground/60">
+                    <div className="mt-1.5 font-mono text-[9px] uppercase leading-none text-muted-foreground/60">
                       {t.ap}
                     </div>
                   </TableCell>
-                  <TableCell className="py-2.5">
-                    <div className="flex min-w-0 items-center gap-3">
+                  <TableCell className="py-3">
+                    <div className="flex min-w-0 items-center gap-3.5">
                       {img ? (
-                        <Thumb src={img} className="aspect-video w-20 rounded-md" />
+                        <Thumb src={img} className="aspect-video w-20" />
                       ) : null}
                       <div className="min-w-0">
                         <div className="flex items-center gap-2.5">
@@ -305,10 +305,10 @@ const Schedule = memo(function Schedule({
                             {ep.episodeName}
                           </span>
                           {on && (
-                            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--channel)]/10 px-2 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.14em] text-foreground">
+                            <span className="inline-flex shrink-0 items-center gap-1.5 px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.14em] text-live">
                               <span
                                 aria-hidden="true"
-                                className="size-1 rounded-full bg-[var(--channel)]"
+                                className="live-dot size-1 rounded-full bg-live"
                               />
                               On now
                             </span>
@@ -320,7 +320,7 @@ const Schedule = memo(function Schedule({
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell className="py-2.5 text-right align-top font-mono text-xs tabular-nums text-muted-foreground">
+                  <TableCell className="py-3 text-right align-top font-mono text-xs tabular-nums text-muted-foreground">
                     {ep.duration} min
                   </TableCell>
                 </TableRow>
@@ -332,7 +332,7 @@ const Schedule = memo(function Schedule({
 
       {/* Episode detail dialog */}
       <Dialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
-        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
+        <DialogContent className="gap-0 overflow-hidden border-border bg-background p-0 sm:max-w-md">
           <DialogHeader className="sr-only">
             <DialogTitle>{selected?.episodeName}</DialogTitle>
             <DialogDescription>Episode details</DialogDescription>
@@ -344,11 +344,11 @@ const Schedule = memo(function Schedule({
                 <img
                   src={selThumb}
                   alt=""
-                  className="aspect-video w-full object-cover"
+                  className="aspect-video w-full border-b border-border object-cover"
                 />
               ) : (
-                <div className="flex h-40 items-center justify-center bg-muted/40">
-                  <span className="font-mono text-xs text-muted-foreground/60">
+                <div className="flex h-40 items-center justify-center border-b border-border bg-white/[0.04]">
+                  <span className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground/60">
                     {selected.seriesName || "Adult Swim"}
                   </span>
                 </div>
@@ -357,33 +357,30 @@ const Schedule = memo(function Schedule({
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge
                     variant="outline"
-                    className="rounded-full font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground"
+                    className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground"
                   >
                     {selCode || "TV episode"}
                   </Badge>
                   <Badge
                     variant="outline"
-                    className="rounded-full font-mono text-[10px] tabular-nums text-muted-foreground"
+                    className="font-mono text-[10px] tabular-nums text-muted-foreground"
                   >
                     {selected.duration} min
                   </Badge>
                   {isOnAir(selected) && (
-                    <Badge
-                      variant="outline"
-                      className="gap-1.5 rounded-full font-mono text-[10px] font-medium uppercase tracking-[0.12em]"
-                    >
+                    <Badge className="gap-1.5 bg-live font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-white">
                       <span
                         aria-hidden="true"
-                        className="size-1.5 rounded-full bg-[var(--channel)]"
+                        className="size-1.5 rounded-full bg-white"
                       />
                       On now
                     </Badge>
                   )}
                 </div>
-                <h3 className="mt-3 text-lg font-semibold tracking-tight text-balance">
+                <h3 className="mt-4 font-display text-2xl leading-tight text-balance">
                   {selected.episodeName}
                 </h3>
-                <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
+                <p className="mt-2 font-mono text-xs tabular-nums text-muted-foreground">
                   {fmtTime(selected.startTime, timeZone)} &ndash;{" "}
                   {fmtTime(
                     selected.startTime + selected.duration * 60000,
@@ -391,11 +388,11 @@ const Schedule = memo(function Schedule({
                   )}
                 </p>
                 {selHasDesc && (
-                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                  <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
                     {selected.description}
                   </p>
                 )}
-                <DialogFooter className="mt-5">
+                <DialogFooter className="mt-6">
                   <Button variant="outline" size="sm" asChild>
                     <a
                       href={`https://www.adultswim.com/streams/${encodeURIComponent(slug)}`}
