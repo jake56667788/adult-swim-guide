@@ -40,56 +40,6 @@ function WatchLiveButton({ slug }: { slug: string }) {
   );
 }
 
-/* Mono kicker line above the title: live flag, channel number, show name. */
-function Kicker({
-  showName,
-  chLabel,
-  live,
-  endsAt,
-}: {
-  showName: string;
-  chLabel: string;
-  live: boolean;
-  endsAt?: string;
-}) {
-  return (
-    <div className="flex items-center gap-3 whitespace-nowrap font-mono text-[11px] font-medium">
-      {live ? (
-        <span className="inline-flex items-center gap-1.5 text-live">
-          <span
-            aria-hidden="true"
-            className="live-dot size-1.5 shrink-0 rounded-full bg-live"
-          />
-          On air
-        </span>
-      ) : (
-        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-          <span
-            aria-hidden="true"
-            className="size-1.5 shrink-0 rounded-full bg-muted-foreground/50"
-          />
-          Off air
-        </span>
-      )}
-      <span aria-hidden="true" className="text-muted-foreground/40">
-        /
-      </span>
-      {chLabel && <span className="text-foreground/80">CH {chLabel}</span>}
-      {chLabel && (
-        <span aria-hidden="true" className="text-muted-foreground/40">
-          /
-        </span>
-      )}
-      <span className="truncate text-muted-foreground">{showName}</span>
-      {endsAt && (
-        <span className="ml-auto hidden shrink-0 tabular-nums text-muted-foreground/70 sm:block">
-          Ends {endsAt}
-        </span>
-      )}
-    </div>
-  );
-}
-
 const OnAir = memo(function OnAir({
   slug,
   showName,
@@ -107,8 +57,7 @@ const OnAir = memo(function OnAir({
   if (error && !current) {
     return (
       <section aria-label="On now" className="border-b border-border pb-10 pt-8">
-        <Kicker showName={showName} chLabel={chLabel} live={false} />
-        <h1 className="mt-5 flex items-center gap-3 font-semibold tracking-tight text-2xl leading-tight md:text-3xl">
+        <h1 className="flex items-center gap-3 font-semibold tracking-tight text-2xl leading-tight md:text-3xl">
           <TvMinimal className="size-6 text-muted-foreground" />
           Couldn&rsquo;t load this channel
         </h1>
@@ -145,8 +94,7 @@ const OnAir = memo(function OnAir({
     const mins = up && now ? Math.ceil((up.startTime - now) / 60000) : null;
     return (
       <section aria-label="On now" className="border-b border-border pb-10 pt-8">
-        <Kicker showName={showName} chLabel={chLabel} live={false} />
-        <h1 className="mt-5 font-semibold tracking-tight text-4xl leading-[1.05] md:text-5xl">
+        <h1 className="font-semibold tracking-tight text-4xl leading-[1.05] md:text-5xl">
           On a break
         </h1>
         {up ? (
@@ -187,14 +135,7 @@ const OnAir = memo(function OnAir({
 
   return (
     <section aria-label="On now" aria-busy={loading} className="pb-10 pt-8">
-      <Kicker
-        showName={showName}
-        chLabel={chLabel}
-        live
-        endsAt={fmtTime(end, tz)}
-      />
-
-      <h1 className="mt-5 font-semibold tracking-tight text-[clamp(2.75rem,7vw,4.75rem)] leading-[0.95] text-balance">
+      <h1 className="font-semibold tracking-tight text-[clamp(2.75rem,7vw,4.75rem)] leading-[0.95] text-balance">
         {np.episodeName}
       </h1>
 
@@ -253,7 +194,7 @@ const OnAir = memo(function OnAir({
                   <Thumb src={thumb} className="aspect-video w-24" />
                 ) : null}
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium leading-snug">
+                  <p className="text-sm font-medium leading-snug text-balance">
                     {upNext.episodeName}
                   </p>
                   <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">

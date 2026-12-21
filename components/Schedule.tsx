@@ -300,12 +300,12 @@ const Schedule = memo(function Schedule({
                         <Thumb src={img} className="aspect-video w-20" />
                       ) : null}
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2.5">
-                          <span className="truncate text-sm font-medium leading-snug">
+                        <div className="flex flex-col items-start gap-1">
+                          <span className="text-sm font-medium leading-snug text-balance">
                             {ep.episodeName}
                           </span>
                           {on && (
-                            <span className="inline-flex shrink-0 items-center gap-1.5 px-1.5 py-0.5 font-mono text-[9px] font-medium text-live">
+                            <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] font-medium text-live">
                               <span
                                 aria-hidden="true"
                                 className="live-dot size-1 rounded-full bg-live"
