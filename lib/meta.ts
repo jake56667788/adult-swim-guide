@@ -1,20 +1,20 @@
-export type ChannelMeta = { tv: number | null; color: string };
+export type ChannelMeta = { tv: number | null };
 
-// Per-channel accent colour and TVMaze id (for artwork)
+// TVMaze id (for artwork), keyed by stream slug
 export const CHANNEL_META: Record<string, ChannelMeta> = {
-  "rick-and-morty": { tv: 216, color: "#8ee04a" },
-  "aqua-teen-hunger-force": { tv: 382, color: "#ff6a3d" },
-  "the-venture-bros": { tv: 304, color: "#f5a524" },
-  "off-the-air-smalls": { tv: 3971, color: "#9b8cff" },
-  metalocalypse: { tv: 928, color: "#ff4d52" },
-  primal: { tv: 42184, color: "#e8863a" },
-  "robot-chicken": { tv: 686, color: "#ffd23f" },
-  "samurai-jack": { tv: 1603, color: "#ff6a55" },
-  "the-eric-andre-show": { tv: 3970, color: "#ff5fa8" },
-  "channel-5": { tv: null, color: "#4da3ff" },
-  infomercials: { tv: 26853, color: "#ffe45e" },
-  "black-jesus": { tv: 3155, color: "#e0b43a" },
-  "your-pretty-face-is-going-to-hell": { tv: 2446, color: "#b46bff" },
+  "rick-and-morty": { tv: 216 },
+  "aqua-teen-hunger-force": { tv: 382 },
+  "the-venture-bros": { tv: 304 },
+  "off-the-air-smalls": { tv: 3971 },
+  metalocalypse: { tv: 928 },
+  primal: { tv: 42184 },
+  "robot-chicken": { tv: 686 },
+  "samurai-jack": { tv: 1603 },
+  "the-eric-andre-show": { tv: 3970 },
+  "channel-5": { tv: null },
+  infomercials: { tv: 26853 },
+  "black-jesus": { tv: 3155 },
+  "your-pretty-face-is-going-to-hell": { tv: 2446 },
 };
 
 export const CHANNEL_NAMES: Record<string, string> = {
@@ -38,8 +38,5 @@ export const FALLBACK_SHOWS = Object.entries(CHANNEL_NAMES).map(([slug, name]) =
   slug,
   name,
 }));
-
-export const channelColor = (slug: string) =>
-  CHANNEL_META[slug]?.color ?? "#ffffff";
 
 export const channelName = (slug: string) => CHANNEL_NAMES[slug] ?? "";

@@ -82,7 +82,9 @@ const EpgFeeds = memo(function EpgFeeds({ slug }: { slug: string }) {
   return (
     <Accordion type="single" collapsible className="border-b border-border">
       <AccordionItem value="feeds" className="border-b-0">
-        <AccordionTrigger>DVR / XMLTV feeds</AccordionTrigger>
+        <AccordionTrigger className="py-4 font-mono text-[11px] font-medium uppercase tracking-[0.16em]">
+          DVR / XMLTV feeds
+        </AccordionTrigger>
         <AccordionContent className="grid gap-5 pb-7">
           <p className="max-w-[56ch] text-[13px] leading-relaxed text-muted-foreground">
             Paste one of these XMLTV guide addresses into your DVR or Live&nbsp;TV

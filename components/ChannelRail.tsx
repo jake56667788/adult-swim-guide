@@ -2,9 +2,7 @@
 
 import { memo, useEffect, useRef } from "react";
 import type { Show } from "@/lib/api";
-import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { channelColor } from "@/lib/meta";
 import { cn, chNum } from "@/lib/utils";
 
 type Props = {
@@ -15,14 +13,8 @@ type Props = {
   className?: string;
 };
 
-const Dot = ({ color }: { color: string }) => (
-  <span
-    aria-hidden="true"
-    className="size-1.5 shrink-0 rounded-full"
-    style={{ backgroundColor: color }}
-  />
-);
-
+/* Master-control channel list: mono channel numbers, hairline rows,
+   active channel inverted to a solid white block. */
 const ChannelRail = memo(function ChannelRail({
   shows,
   slug,
@@ -70,7 +62,6 @@ const ChannelRail = memo(function ChannelRail({
     const on = s.slug === slug;
     const id = `${variant}-tab-${s.slug}`;
     const num = chNum(i);
-    const color = channelColor(s.slug);
 
     if (variant === "strip") {
       return (
@@ -84,14 +75,21 @@ const ChannelRail = memo(function ChannelRail({
           tabIndex={on ? 0 : -1}
           onClick={() => onSelect(s.slug)}
           className={cn(
-            "flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            "flex shrink-0 items-center gap-2 px-3 py-1.5 uppercase outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
             on
-              ? "bg-accent text-accent-foreground"
-              : "text-muted-foreground hover:text-foreground",
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground transition-colors hover:text-foreground",
           )}
         >
-          <Dot color={color} />
-          {s.name}
+          <span
+            className={cn(
+              "font-mono text-[10px] tabular-nums",
+              on ? "opacity-60" : "text-muted-foreground/50",
+            )}
+          >
+            {num}
+          </span>
+          <span className="font-display text-[13px] leading-none">{s.name}</span>
         </button>
       );
     }
@@ -107,17 +105,23 @@ const ChannelRail = memo(function ChannelRail({
         tabIndex={on ? 0 : -1}
         onClick={() => onSelect(s.slug)}
         className={cn(
-          "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          "flex w-full items-center gap-3 border-b border-border/60 px-4 py-2.5 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
           on
-            ? "bg-sidebar-accent text-sidebar-accent-foreground"
-            : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
+            ? "bg-primary text-primary-foreground"
+            : "text-muted-foreground hover:bg-white/[0.04] hover:text-foreground",
         )}
       >
-        <span className="w-5 shrink-0 text-right font-mono text-[10px] tabular-nums text-muted-foreground/50">
+        <span
+          className={cn(
+            "w-6 shrink-0 font-mono text-[11px] tabular-nums",
+            on ? "opacity-60" : "text-muted-foreground/45",
+          )}
+        >
           {num}
         </span>
-        <Dot color={color} />
-        <span className="min-w-0 truncate">{s.name}</span>
+        <span className="min-w-0 truncate font-display text-[14px] leading-snug">
+          {s.name}
+        </span>
       </button>
     );
   });
@@ -127,7 +131,7 @@ const ChannelRail = memo(function ChannelRail({
       <nav
         aria-label="Channels"
         className={cn(
-          "sticky top-14 z-30 border-b border-border bg-background/85 backdrop-blur-md lg:hidden",
+          "sticky top-14 z-30 border-b border-border bg-background lg:hidden",
           className,
         )}
       >
@@ -136,7 +140,7 @@ const ChannelRail = memo(function ChannelRail({
           role="tablist"
           aria-label="Channel"
           onKeyDown={onKeyDown}
-          className="scrollbar-none flex gap-1 overflow-x-auto px-3 py-2"
+          className="scrollbar-none flex gap-2 overflow-x-auto px-3 py-2"
         >
           {items}
         </div>
@@ -152,16 +156,13 @@ const ChannelRail = memo(function ChannelRail({
         className,
       )}
     >
-      <div className="flex h-12 items-center px-4">
+      <div className="flex h-11 items-center border-b border-border px-4">
         <p className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
           Channels
         </p>
-        <Badge
-          variant="outline"
-          className="ml-auto h-5 rounded-full px-1.5 font-mono text-[10px] tabular-nums text-muted-foreground"
-        >
+        <p className="ml-auto font-mono text-[10px] tabular-nums text-muted-foreground/60">
           {shows.length}
-        </Badge>
+        </p>
       </div>
       <ScrollArea className="flex-1">
         <div
@@ -169,7 +170,7 @@ const ChannelRail = memo(function ChannelRail({
           role="tablist"
           aria-label="Channel"
           onKeyDown={onKeyDown}
-          className="flex flex-col gap-0.5 px-2 pb-4"
+          className="flex flex-col pb-4"
         >
           {items}
         </div>
@@ -180,7 +181,7 @@ const ChannelRail = memo(function ChannelRail({
         </p>
         <a
           href="/epg.xml"
-          className="mt-1 block text-xs text-muted-foreground/60 underline-offset-4 transition-colors hover:text-foreground hover:underline"
+          className="mt-1 block font-mono text-[11px] uppercase tracking-wider text-muted-foreground/60 underline-offset-4 transition-colors hover:text-foreground hover:underline"
         >
           XMLTV guide for DVRs
         </a>
