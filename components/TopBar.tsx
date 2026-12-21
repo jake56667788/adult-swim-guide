@@ -31,7 +31,7 @@ function Clock() {
   return (
     <time
       dateTime={now?.toISOString()}
-      className="hidden text-sm tabular-nums text-muted-foreground sm:block"
+      className="hidden font-mono text-xs tracking-wide tabular-nums text-muted-foreground sm:block"
       aria-hidden="true"
     >
       {now
@@ -96,10 +96,12 @@ const TopBar = memo(function TopBar({
       <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-5">
         <Link
           href="/"
-          className="rounded-md text-[15px] font-semibold tracking-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="flex items-center gap-2 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
-          [as]{" "}
-          <span className="font-normal text-muted-foreground">guide</span>
+          <span className="grid h-6 place-items-center rounded-[5px] border border-border bg-card px-1.5 font-mono text-[11px] font-bold tracking-tighter">
+            [as]
+          </span>
+          <span className="text-[15px] font-semibold tracking-tight">guide</span>
         </Link>
 
         <div className="flex items-center gap-2 md:gap-2.5">

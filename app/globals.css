@@ -6,7 +6,7 @@
 /* [as] guide — shadcn/ui token system, dark neutral palette. */
 
 :root {
-  --radius: 0.625rem;
+  --radius: 0.5rem;
 
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
@@ -27,6 +27,9 @@
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 13%);
   --ring: oklch(0.5 0 0);
+
+  /* Per-channel accent, overridden inline per page from CHANNEL_META. */
+  --channel: #e5e5e5;
 
   --sidebar: oklch(0.145 0 0);
   --sidebar-foreground: oklch(0.985 0 0);

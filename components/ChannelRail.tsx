@@ -4,6 +4,7 @@ import { memo, useEffect, useRef } from "react";
 import type { Show } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { channelColor } from "@/lib/meta";
 import { cn, chNum } from "@/lib/utils";
 
 type Props = {
@@ -13,6 +14,14 @@ type Props = {
   variant: "rail" | "strip";
   className?: string;
 };
+
+const Dot = ({ color }: { color: string }) => (
+  <span
+    aria-hidden="true"
+    className="size-1.5 shrink-0 rounded-full"
+    style={{ backgroundColor: color }}
+  />
+);
 
 const ChannelRail = memo(function ChannelRail({
   shows,
@@ -61,6 +70,7 @@ const ChannelRail = memo(function ChannelRail({
     const on = s.slug === slug;
     const id = `${variant}-tab-${s.slug}`;
     const num = chNum(i);
+    const color = channelColor(s.slug);
 
     if (variant === "strip") {
       return (
@@ -74,15 +84,13 @@ const ChannelRail = memo(function ChannelRail({
           tabIndex={on ? 0 : -1}
           onClick={() => onSelect(s.slug)}
           className={cn(
-            "flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            "flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
             on
               ? "bg-accent text-accent-foreground"
               : "text-muted-foreground hover:text-foreground",
           )}
         >
-          <span className="font-mono text-[10px] tabular-nums text-muted-foreground/60">
-            {num}
-          </span>
+          <Dot color={color} />
           {s.name}
         </button>
       );
@@ -99,7 +107,7 @@ const ChannelRail = memo(function ChannelRail({
         tabIndex={on ? 0 : -1}
         onClick={() => onSelect(s.slug)}
         className={cn(
-          "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
           on
             ? "bg-sidebar-accent text-sidebar-accent-foreground"
             : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
@@ -108,6 +116,7 @@ const ChannelRail = memo(function ChannelRail({
         <span className="w-5 shrink-0 text-right font-mono text-[10px] tabular-nums text-muted-foreground/50">
           {num}
         </span>
+        <Dot color={color} />
         <span className="min-w-0 truncate">{s.name}</span>
       </button>
     );
@@ -144,12 +153,12 @@ const ChannelRail = memo(function ChannelRail({
       )}
     >
       <div className="flex h-12 items-center px-4">
-        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
           Channels
         </p>
         <Badge
-          variant="secondary"
-          className="ml-auto h-5 px-1.5 font-mono text-[10px] tabular-nums"
+          variant="outline"
+          className="ml-auto h-5 rounded-full px-1.5 font-mono text-[10px] tabular-nums text-muted-foreground"
         >
           {shows.length}
         </Badge>
