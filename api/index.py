@@ -320,11 +320,11 @@ def fetch_tvmaze_data(slug):
                 clean_summary(episode.get("summary")) or "No description available."
             )
 
-            # Episode image — use medium (landscape, fits Plex guide without cropping)
+            # Episode image — prefer original (full resolution), fall back to medium
             ep_image = episode.get("image") or {}
             if ep_image:
                 imgs[name] = _to_https(
-                    ep_image.get("medium") or ep_image.get("original", "")
+                    ep_image.get("original") or ep_image.get("medium", "")
                 )
 
             # Season/Episode lookup
