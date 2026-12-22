@@ -9,7 +9,7 @@ A live program guide ("[as] guide") for all **13 Adult Swim 24/7 stream channels
 ## What it does
 
 - **Now playing / up next** for every Adult Swim 24/7 channel, refreshed automatically.
-- **Full schedule view** per channel (next 24 hours by default).
+- **Full schedule view** per channel (next 6, 12 or 24 hours).
 - **XMLTV guide feeds** with show posters, episode descriptions, and `SxxExx` episode numbers — Plex and Jellyfin friendly.
 - **Break bumpers** — schedule gaps longer than 2 minutes are filled with playful "commercial break" entries.
 - **Data only, no video.** The Watch live buttons open the official streams on adultswim.com.
@@ -40,6 +40,8 @@ All feeds are served with permissive CORS headers.
 - **All channels in one guide:** `https://adult-swim-guide.vercel.app/epg.xml`
 - **Single channel:** `https://adult-swim-guide.vercel.app/epg/{slug}.xml` — see the table above for slugs.
 
+If there is no current schedule to serve, a feed returns `503` instead of an empty guide. The combined feed does this only when every channel is unavailable.
+
 Each programme entry includes:
 
 - `title` = series name, `sub-title` = episode name (XMLTV convention for Plex/Jellyfin/DVR)
@@ -54,8 +56,8 @@ Each programme entry includes:
 | --- | --- |
 | `GET /api/shows` | List all channels with poster art, per-channel EPG URL, and stream URL |
 | `GET /api/current?show={slug}` | Now playing and up next for a channel |
-| `GET /api/schedule/{hours}?show={slug}` | Schedule for the next N hours (default `24`) |
-| `GET /api/refresh?show={slug}` | Force a re-fetch (omit `show` to refresh all channels) |
+| `GET /api/schedule/{hours}?show={slug}` | Schedule for the next N hours (default `24`, max `168`) |
+| `GET /api/refresh?show={slug}` | Force a re-fetch (omit `show` to refresh all channels); at most once a minute per show on each server instance |
 | `GET /api/status` | Data status for every channel (episodes loaded, last updated) |
 | `GET /epg.xml` | Combined XMLTV guide for all 13 channels |
 | `GET /epg/{slug}.xml` | XMLTV guide for a single channel |
@@ -70,7 +72,7 @@ curl "https://adult-swim-guide.vercel.app/api/current?show=rick-and-morty"
 
 1. The Python function (`api/index.py`) fetches `https://www.adultswim.com/streams/{slug}` and parses the `__NEXT_DATA__` JSON embedded in the page to read each channel's marathon schedule.
 2. Episode descriptions, season/episode numbers, and poster art are fetched from the [TVMaze API](https://api.tvmaze.com) and matched to schedule entries by episode name.
-3. Data is cached in memory and refreshed every 30 minutes (schedules) / on cold start (metadata).
+3. Data is cached in memory and refreshed every 30 minutes. Responses are also cached at Vercel's edge, from 10 seconds (now playing) to 15 minutes (feeds).
 4. Gaps longer than 2 minutes between episodes are filled with "break" programmes so guide data stays continuous.
 
 ## Adding the guide to Plex
@@ -97,7 +99,7 @@ Reference: [Using an XMLTV guide (Plex support)](https://support.plex.tv/article
 | Layer | Technology |
 | --- | --- |
 | Frontend | Next.js 15 (App Router), React 19, TypeScript 5 |
-| Styling | Tailwind CSS 4, lucide-react icons, Geist font |
+| Styling | Tailwind CSS 4, lucide-react icons, Inter and JetBrains Mono fonts |
 | API | Python serverless function (`api/index.py`) — requests + BeautifulSoup |
 | Data sources | adultswim.com stream pages (schedule), TVMaze (metadata) |
 | Hosting | Vercel (Next.js frontend + Python function, wired together with rewrites) |
@@ -109,7 +111,7 @@ Reference: [Using an XMLTV guide (Plex support)](https://support.plex.tv/article
 │   └── index.py        # Python serverless function: scraping, JSON API, XMLTV generation
 ├── app/                # Next.js App Router: home page, /[slug] channel pages, sitemap, robots
 │   └── [slug]/
-├── components/         # GuideApp, OnAir, Schedule, ChannelRail, EpgFeeds, About (FAQ), ...
+├── components/         # GuideApp, OnAir, Schedule, AppSidebar, EpgFeeds, About (FAQ), ...
 ├── lib/                # Shared types, API client, channel metadata, site config
 ├── next.config.ts      # Rewrites that route /api and /epg*.xml to the Python function
 ├── requirements.txt    # Python dependencies
