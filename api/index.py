@@ -176,6 +176,19 @@ def _is_on_cooldown(attempts, slug):
     return bool(attempt and time.monotonic() - attempt[0] < REFRESH_COOLDOWN)
 
 
+def _reserve_attempt(attempts, slug):
+    """Atomically reserve a cooldown slot before fetching upstream.
+
+    Returns True if this caller acquired the slot, False if on cooldown.
+    """
+    with data_lock:
+        attempt = attempts.get(slug)
+        if attempt and time.monotonic() - attempt[0] < REFRESH_COOLDOWN:
+            return False
+        attempts[slug] = (time.monotonic(), False)
+        return True
+
+
 # ─── Data Fetching ────────────────────────────────────────────────────────────
 
 
@@ -363,11 +376,11 @@ def ensure_data(slug=None):
     slugs = [slug] if slug else list(SHOWS.keys())
 
     for s in slugs:
-        if needs_refresh(s) and not _is_on_cooldown(last_attempt, s):
+        if needs_refresh(s) and _reserve_attempt(last_attempt, s):
             fetch_schedule_from_adult_swim(s)
-            if not _is_on_cooldown(last_tvmaze_attempt, s):
+            if _reserve_attempt(last_tvmaze_attempt, s):
                 fetch_tvmaze_data(s)
-        elif _needs_tvmaze_retry(s):
+        elif _needs_tvmaze_retry(s) and _reserve_attempt(last_tvmaze_attempt, s):
             # Schedule is fresh, but TVMaze metadata never loaded (e.g. a
             # transient failure on the very first request) — retry it.
             fetch_tvmaze_data(s)

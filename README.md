@@ -109,8 +109,10 @@ Reference: [Using an XMLTV guide (Plex support)](https://support.plex.tv/article
 ```
 ├── api/
 │   └── index.py        # Python serverless function: scraping, JSON API, XMLTV generation
-├── app/                # Next.js App Router: home page, /[slug] channel pages, sitemap, robots
-│   └── [slug]/
+├── app/                # Next.js App Router: home page, /[slug] channels, /faq, /feeds, sitemap, robots
+│   ├── [slug]/
+│   ├── faq/
+│   └── feeds/
 ├── components/         # GuideApp, OnAir, Schedule, AppSidebar, EpgFeeds, About (FAQ), ...
 ├── lib/                # Shared types, API client, channel metadata, site config
 ├── next.config.ts      # Rewrites that route /api and /epg*.xml to the Python function
