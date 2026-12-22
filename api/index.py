@@ -293,11 +293,16 @@ def ensure_all_data():
     function time limit on a cold start; fetching in parallel keeps /epg.xml
     responsive.
     """
-    stale = [slug for slug in SHOWS if needs_refresh(slug)]
-    if not stale:
+    needs_work = [
+        slug
+        for slug in SHOWS
+        if needs_refresh(slug)
+        or (SHOWS[slug].get("tvmaze_id") and slug not in episode_descriptions)
+    ]
+    if not needs_work:
         return
     with ThreadPoolExecutor(max_workers=6) as pool:
-        list(pool.map(ensure_data, stale))
+        list(pool.map(ensure_data, needs_work))
 
 
 # ─── Episode Helpers ──────────────────────────────────────────────────────────
@@ -336,7 +341,13 @@ def get_next_episode(slug):
         if start_time <= current_time < end_time:
             if i + 1 < len(show_schedule):
                 return show_schedule[i + 1]
-            break
+            return None
+
+    # During a gap between programmes, "up next" should still identify the
+    # first programme that has not started yet.
+    for episode in show_schedule:
+        if episode.get("startTime", 0) > current_time:
+            return episode
 
     return None
 
