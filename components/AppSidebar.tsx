@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, CircleHelp, Github, Menu, Rss, RotateCw, X } from "lucide-react";
 import { toast } from "sonner";
@@ -31,31 +31,6 @@ type Props = {
   onRefresh?: () => void;
 };
 
-/* Device-local clock; seconds tick in mono. */
-function Clock() {
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => {
-    setNow(new Date());
-    const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  return (
-    <time
-      dateTime={now?.toISOString()}
-      className="font-mono text-xs tabular-nums text-muted-foreground"
-      aria-hidden="true"
-    >
-      {now
-        ? now.toLocaleTimeString([], {
-            hour: "numeric",
-            minute: "2-digit",
-            second: "2-digit",
-            timeZoneName: "short",
-          })
-        : "--:--:--"}
-    </time>
-  );
-}
 
 function CopyXmltv({ slug }: { slug: string }) {
   const [copied, setCopied] = useState(false);
@@ -130,12 +105,6 @@ function SidebarBody({
         >
           Adult Swim EPG
         </Link>
-        <Clock />
-      </div>
-
-      <div className="flex items-center justify-between px-5 pb-2 text-xs text-muted-foreground">
-        <span>Channels</span>
-        <span className="font-mono tabular-nums">{shows.length}</span>
       </div>
 
       <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block">
