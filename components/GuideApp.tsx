@@ -46,6 +46,7 @@ export default function GuideApp({
   const hoursRef = useRef(6);
   const showsRef = useRef<Show[]>([]);
   const rolling = useRef(false);
+  const lastRoll = useRef(0);
   const announceRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
@@ -84,18 +85,20 @@ export default function GuideApp({
   }, []);
 
   const loadSchedule = useCallback(async (s: string, h: number) => {
+    // Drop responses for a channel or time range that is no longer selected.
+    const stale = () => slugRef.current !== s || hoursRef.current !== h;
     setLoadingSchedule(true);
     try {
       const d = await fetchSchedule(s, h);
-      if (slugRef.current !== s) return;
+      if (stale()) return;
       setScheduleData(d);
       setErrorSchedule(false);
     } catch {
-      if (slugRef.current !== s) return;
+      if (stale()) return;
       setScheduleData(null);
       setErrorSchedule(true);
     } finally {
-      if (slugRef.current === s) setLoadingSchedule(false);
+      if (!stale()) setLoadingSchedule(false);
     }
   }, []);
 
@@ -213,17 +216,19 @@ export default function GuideApp({
 
   useEffect(() => {
     if (now == null || rolling.current) return;
+    // At most one rollover refetch every 10s, in case the device clock runs
+    // ahead of the server's.
+    if (now - lastRoll.current < 10000) return;
     const np = current?.now_playing;
     const sched = scheduleData?.schedule ?? [];
-    let due = false;
-    if (np) {
-      due = now >= np.startTime + np.duration * 60000;
-    } else {
-      const up = sched.find((e) => e.startTime > now) ?? null;
-      due = Boolean(up && now >= up.startTime);
-    }
+    const due = np
+      ? now >= np.startTime + np.duration * 60000
+      : sched.some(
+          (e) => now >= e.startTime && now < e.startTime + e.duration * 60000,
+        );
     if (due) {
       rolling.current = true;
+      lastRoll.current = now;
       Promise.all([
         loadCurrent(slugRef.current),
         loadSchedule(slugRef.current, hoursRef.current),

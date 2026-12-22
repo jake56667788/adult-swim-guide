@@ -5,8 +5,10 @@ Supports 13 Adult Swim 24/7 marathon streams with Plex-compatible XMLTV output.
 
 import html
 import json
+import math
 import os
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 import threading
 from datetime import datetime, timedelta, timezone
@@ -131,6 +133,12 @@ show_posters = {}
 # Show season/episode lookup from TVMaze: { slug: { episode_name: (season, ep) } }
 episode_lookups = {}
 
+# Last schedule fetch attempt: { slug: (time.monotonic(), succeeded) }
+last_attempt = {}
+
+# Minimum seconds between forced re-fetches of one show (per server instance)
+REFRESH_COOLDOWN = 60
+
 # Lock for thread-safe updates to global schedule/metadata stores
 data_lock = threading.Lock()
 
@@ -138,6 +146,13 @@ data_lock = threading.Lock()
 
 
 def fetch_schedule_from_adult_swim(slug):
+    """Fetch schedule for a show and record the attempt for the cooldown."""
+    ok = _fetch_schedule(slug)
+    last_attempt[slug] = (time.monotonic(), ok)
+    return ok
+
+
+def _fetch_schedule(slug):
     """Fetch schedule for a given show from Adult Swim streams."""
     url = f"https://www.adultswim.com/streams/{slug}"
 
@@ -182,6 +197,16 @@ def fetch_schedule_from_adult_swim(slug):
         return False
 
 
+def refresh_show(slug):
+    """Forced re-fetch, ignored if this show was tried within the cooldown."""
+    attempt = last_attempt.get(slug)
+    if attempt and time.monotonic() - attempt[0] < REFRESH_COOLDOWN:
+        return attempt[1]
+    ok = fetch_schedule_from_adult_swim(slug)
+    fetch_tvmaze_data(slug)
+    return ok
+
+
 def clean_summary(raw):
     """Turn a TVMaze HTML summary into plain synopsis text.
 
@@ -207,24 +232,21 @@ def fetch_tvmaze_data(slug):
     tvmaze_id = show_config["tvmaze_id"]
 
     try:
-        # Fetch show info (for poster)
-        show_url = f"https://api.tvmaze.com/shows/{tvmaze_id}"
-        show_resp = requests.get(show_url, timeout=10)
-        show_resp.raise_for_status()
-        show_info = show_resp.json()
+        # One request for show and episodes: TVMaze allows about 20 calls per
+        # 10 seconds, and a cold start loads every show at once.
+        url = f"https://api.tvmaze.com/shows/{tvmaze_id}?embed=episodes"
+        resp = requests.get(url, timeout=10)
+        if resp.status_code == 429:
+            time.sleep(2)
+            resp = requests.get(url, timeout=10)
+        resp.raise_for_status()
+        show_info = resp.json()
 
         # Store show poster
-        images = show_info.get("image", {})
-        if images:
-            show_posters[slug] = images.get("original") or images.get("medium", "")
-        else:
-            show_posters[slug] = ""
+        images = show_info.get("image") or {}
+        show_posters[slug] = images.get("original") or images.get("medium", "")
 
-        # Fetch episodes
-        ep_url = f"https://api.tvmaze.com/shows/{tvmaze_id}/episodes"
-        ep_resp = requests.get(ep_url, timeout=10)
-        ep_resp.raise_for_status()
-        episodes = ep_resp.json()
+        episodes = show_info.get("_embedded", {}).get("episodes", [])
 
         descs = {}
         imgs = {}
@@ -305,6 +327,15 @@ def ensure_all_data():
         list(pool.map(ensure_data, needs_work))
 
 
+def has_upcoming(slug):
+    """True when the show has at least one programme that has not ended."""
+    now_ms = datetime.now().timestamp() * 1000
+    return any(
+        ep.get("startTime", 0) + ep.get("duration", 0) * 1000 > now_ms
+        for ep in schedule_data.get(slug, {}).get("schedule", [])
+    )
+
+
 # ─── Episode Helpers ──────────────────────────────────────────────────────────
 
 
@@ -357,7 +388,7 @@ def format_episode(episode, slug):
         return None
 
     start_time = episode.get("startTime", 0)
-    start_dt = datetime.fromtimestamp(start_time / 1000)
+    start_dt = datetime.fromtimestamp(start_time / 1000, tz=timezone.utc)
 
     season = episode.get("seasonNumber")
     ep_num = episode.get("episodeNumber")
@@ -377,9 +408,11 @@ def format_episode(episode, slug):
         "episodeName": episode_name,
         "seasonNumber": season,
         "episodeNumber": ep_num,
-        "duration": int(episode.get("duration", 0) / 60),
+        # Whole minutes, rounded up: rounding down made clients think an
+        # episode had ended early and refetch in a loop.
+        "duration": math.ceil(episode.get("duration", 0) / 60),
         "startTime": start_time,
-        "startTimeFormatted": start_dt.strftime("%I:%M %p"),
+        "startTimeFormatted": start_dt.strftime("%I:%M %p UTC"),
         "seriesName": show_config.get("name", episode.get("seriesName", "Unknown")),
         "description": description,
         "slug": slug,
@@ -576,7 +609,38 @@ def get_static_file(filename):
 # ─── Request Handler ──────────────────────────────────────────────────────────
 
 
+def edge_cache(seconds):
+    """Cache-Control for Vercel's CDN; browsers always revalidate."""
+    return f"public, max-age=0, s-maxage={seconds}"
+
+
 class handler(BaseHTTPRequestHandler):
+    def send_body(self, status, content_type, body, cache="no-store"):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Cache-Control", cache)
+        if status == 503:
+            self.send_header("Retry-After", "300")
+        self.end_headers()
+        self.wfile.write(body.encode())
+
+    def send_json(self, payload, status=200, cache="no-store"):
+        self.send_body(status, "application/json", json.dumps(payload), cache)
+
+    def send_epg(self, slugs):
+        """Serve XMLTV, or 503 when there is nothing current to serve, so that
+        Plex/Jellyfin keep the guide they already have."""
+        loaded = [s for s in slugs if has_upcoming(s)]
+        if not loaded:
+            self.send_json({"error": "Schedule unavailable"}, status=503)
+            return
+        # A partial combined feed is cached briefly so it recovers quickly.
+        ttl = 900 if len(loaded) == len(slugs) else 60
+        self.send_body(
+            200, "application/xml", generate_epg_xml(slugs=slugs), edge_cache(ttl)
+        )
+
     def do_GET(self):
         parsed_path = urlparse(self.path)
         params = parse_qs(parsed_path.query)
@@ -598,16 +662,11 @@ class handler(BaseHTTPRequestHandler):
                 else:
                     content_type = "text/plain"
 
-                self.send_response(200)
-                self.send_header("Content-Type", content_type)
-                self.send_header("Access-Control-Allow-Origin", "*")
-                self.end_headers()
-                self.wfile.write(content.encode())
-                return
+                self.send_body(200, content_type, content, edge_cache(3600))
             else:
                 self.send_response(404)
                 self.end_headers()
-                return
+            return
 
         # ── API: List all shows ──
         if path == "/api/shows":
@@ -631,17 +690,14 @@ class handler(BaseHTTPRequestHandler):
                     }
                 )
 
-            response = {
-                "shows": shows_list,
-                "combined_epg_url": f"{base_url}/epg.xml",
-                "total": len(shows_list),
-            }
-
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.end_headers()
-            self.wfile.write(json.dumps(response).encode())
+            self.send_json(
+                {
+                    "shows": shows_list,
+                    "combined_epg_url": f"{base_url}/epg.xml",
+                    "total": len(shows_list),
+                },
+                cache=edge_cache(300),
+            )
             return
 
         # ── API: Current episode ──
@@ -656,21 +712,18 @@ class handler(BaseHTTPRequestHandler):
 
             show_last_updated = schedule_data.get(slug, {}).get("last_updated")
 
-            response = {
-                "now_playing": format_episode(current, slug),
-                "up_next": format_episode(next_ep, slug),
-                "show": SHOWS[slug]["name"],
-                "poster": show_posters.get(slug, ""),
-                "last_updated": show_last_updated.isoformat()
-                if show_last_updated
-                else None,
-            }
-
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.end_headers()
-            self.wfile.write(json.dumps(response).encode())
+            self.send_json(
+                {
+                    "now_playing": format_episode(current, slug),
+                    "up_next": format_episode(next_ep, slug),
+                    "show": SHOWS[slug]["name"],
+                    "poster": show_posters.get(slug, ""),
+                    "last_updated": show_last_updated.isoformat()
+                    if show_last_updated
+                    else None,
+                },
+                cache=edge_cache(10) if has_upcoming(slug) else "no-store",
+            )
             return
 
         # ── API: Schedule ──
@@ -685,8 +738,9 @@ class handler(BaseHTTPRequestHandler):
             if "/" in path and path != "/api/schedule":
                 try:
                     hours = int(path.split("/")[-1])
-                except:
+                except ValueError:
                     hours = 24
+            hours = max(1, min(hours, 168))
 
             current_time = datetime.now().timestamp() * 1000
             end_time = current_time + (hours * 60 * 60 * 1000)
@@ -704,49 +758,32 @@ class handler(BaseHTTPRequestHandler):
 
             show_last_updated = schedule_data.get(slug, {}).get("last_updated")
 
-            response = {
-                "schedule": filtered,
-                "show": SHOWS[slug]["name"],
-                "hours": hours,
-                "total_episodes": len(filtered),
-                "last_updated": show_last_updated.isoformat()
-                if show_last_updated
-                else None,
-            }
-
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.end_headers()
-            self.wfile.write(json.dumps(response).encode())
+            self.send_json(
+                {
+                    "schedule": filtered,
+                    "show": SHOWS[slug]["name"],
+                    "hours": hours,
+                    "total_episodes": len(filtered),
+                    "last_updated": show_last_updated.isoformat()
+                    if show_last_updated
+                    else None,
+                },
+                cache=edge_cache(30) if filtered else "no-store",
+            )
             return
 
         # ── API: Refresh ──
         if path == "/api/refresh":
             slug = params.get("show", [None])[0]
             if slug and slug in SHOWS:
-                success = fetch_schedule_from_adult_swim(slug)
-                fetch_tvmaze_data(slug)
+                success = refresh_show(slug)
             else:
                 # Refresh every show in parallel — fetching 13 streams
                 # sequentially can exceed the function time limit.
                 with ThreadPoolExecutor(max_workers=6) as pool:
-                    results = list(
-                        pool.map(fetch_schedule_from_adult_swim, SHOWS.keys())
-                    )
-                    list(pool.map(fetch_tvmaze_data, SHOWS.keys()))
-                success = all(results)
+                    success = all(list(pool.map(refresh_show, SHOWS.keys())))
 
-            response = {
-                "success": success,
-                "total_shows": len(SHOWS),
-            }
-
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.end_headers()
-            self.wfile.write(json.dumps(response).encode())
+            self.send_json({"success": success, "total_shows": len(SHOWS)})
             return
 
         # ── API: Status ──
@@ -754,40 +791,27 @@ class handler(BaseHTTPRequestHandler):
             show_statuses = {}
             for slug, show in SHOWS.items():
                 show_sched = schedule_data.get(slug, {})
+                last_updated = show_sched.get("last_updated")
                 show_statuses[slug] = {
                     "name": show["name"],
                     "episodes_loaded": len(show_sched.get("schedule", [])),
-                    "last_updated": show_sched.get(
-                        "last_updated", datetime.min
-                    ).isoformat()
-                    if show_sched.get("last_updated")
-                    else None,
+                    "last_updated": last_updated.isoformat() if last_updated else None,
                     "has_poster": bool(show_posters.get(slug)),
                 }
 
-            response = {
-                "status": "running",
-                "shows": show_statuses,
-                "total_shows": len(SHOWS),
-            }
-
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.end_headers()
-            self.wfile.write(json.dumps(response).encode())
+            self.send_json(
+                {
+                    "status": "running",
+                    "shows": show_statuses,
+                    "total_shows": len(SHOWS),
+                }
+            )
             return
 
         # ── EPG: Combined XML (all channels) ──
         if path == "/epg.xml":
             ensure_all_data()
-            xml = generate_epg_xml()
-
-            self.send_response(200)
-            self.send_header("Content-Type", "application/xml")
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.end_headers()
-            self.wfile.write(xml.encode())
+            self.send_epg(list(SHOWS.keys()))
             return
 
         # ── EPG: Per-show XML ──
@@ -796,29 +820,13 @@ class handler(BaseHTTPRequestHandler):
             slug = epg_match.group(1)
             if slug in SHOWS:
                 ensure_data(slug)
-                xml = generate_epg_xml(slugs=[slug])
-
-                self.send_response(200)
-                self.send_header("Content-Type", "application/xml")
-                self.send_header("Access-Control-Allow-Origin", "*")
-                self.end_headers()
-                self.wfile.write(xml.encode())
-                return
+                self.send_epg([slug])
             else:
-                self.send_response(404)
-                self.send_header("Content-Type", "application/json")
-                self.end_headers()
-                self.wfile.write(
-                    json.dumps({"error": f'Show "{slug}" not found'}).encode()
-                )
-                return
+                self.send_json({"error": f'Show "{slug}" not found'}, status=404)
+            return
 
         # ── Unknown path ──
         # Previously this returned HTTP 200 with a "Template not found" HTML
         # page (left over from the v1 Flask setup, which referenced templates/
         # and static/ directories that don't exist in this repo).
-        self.send_response(404)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.end_headers()
-        self.wfile.write(json.dumps({"error": "Not found"}).encode())
+        self.send_json({"error": "Not found"}, status=404)
