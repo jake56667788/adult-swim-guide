@@ -29,7 +29,7 @@ const streamUrl = (slug: string) =>
 
 function WatchLiveButton({ slug }: { slug: string }) {
   return (
-    <Button size="sm" asChild>
+    <Button size="sm" className="h-10 px-4 sm:h-8 sm:px-3" asChild>
       <a href={streamUrl(slug)} target="_blank" rel="noopener">
         Watch live
         <ArrowUpRight className="!size-3.5" />
@@ -131,7 +131,7 @@ const OnAir = memo(function OnAir({
 
   return (
     <section aria-label="On now" aria-busy={loading} className="pb-10 pt-8">
-      <h1 className="font-semibold tracking-tight text-[clamp(2.75rem,7vw,4.75rem)] leading-[0.95] text-balance">
+      <h1 className="font-semibold tracking-tight text-[clamp(2rem,7vw,4.75rem)] leading-[1.02] break-words text-balance">
         {np.episodeName}
       </h1>
 
@@ -181,9 +181,9 @@ const OnAir = memo(function OnAir({
           </div>
 
           {upNext && (
-            <div className="mt-8 flex max-w-md min-w-0 items-center gap-4 rounded-lg border border-border bg-card p-3">
+            <div className="mt-8 flex max-w-md min-w-0 items-center gap-3 rounded-lg border border-border bg-card p-3 sm:gap-4">
               {thumb ? (
-                <Thumb src={thumb} className="aspect-video w-28 shrink-0 rounded-md" />
+                <Thumb src={thumb} className="aspect-video w-20 shrink-0 rounded-md sm:w-28" />
               ) : null}
               <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">
