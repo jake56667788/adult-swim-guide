@@ -52,7 +52,7 @@ function FeedRow({
       >
         {label}
       </label>
-      <div className="mt-1.5 flex gap-2">
+      <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
         <Input
           id={id}
           type="text"
@@ -65,7 +65,11 @@ function FeedRow({
           variant="outline"
           size="sm"
           onClick={copy}
-          className={copied ? "h-10 text-foreground" : "h-10"}
+          className={
+            copied
+              ? "h-10 w-full shrink-0 text-foreground sm:w-auto"
+              : "h-10 w-full shrink-0 sm:w-auto"
+          }
         >
           {copied ? (
             <Check className="!size-3.5" aria-hidden="true" />
@@ -95,14 +99,14 @@ export default function EpgFeeds() {
         the all-channels feed for a full lineup, or a single channel&rsquo;s feed
         for just that stream.
       </p>
-      <div className="mt-6 max-w-xl">
+      <div className="mt-6 max-w-2xl">
         <FeedRow
           id="epg-all"
           label="All channels"
           value={origin ? `${origin}/epg.xml` : ""}
         />
       </div>
-      <ul className="mt-8 grid max-w-xl gap-5">
+      <ul className="mt-8 grid max-w-2xl gap-5">
         {FALLBACK_SHOWS.map((s, i) => (
           <li key={s.slug}>
             <FeedRow

@@ -154,7 +154,7 @@ const Schedule = memo(function Schedule({
             onValueChange={(v) => onHours(Number(v))}
             className="gap-0"
           >
-            <TabsList aria-label="Time range" className="bg-muted">
+            <TabsList aria-label="Time range" className="h-10 bg-muted sm:h-9">
               {[
                 { value: 6, label: "6h" },
                 { value: 12, label: "12h" },
@@ -163,7 +163,7 @@ const Schedule = memo(function Schedule({
                 <TabsTrigger
                   key={o.value}
                   value={String(o.value)}
-                  className="px-3 font-mono text-[11px] data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+                  className="px-4 font-mono text-[11px] data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm sm:px-3"
                 >
                   {o.label}
                 </TabsTrigger>
@@ -181,7 +181,7 @@ const Schedule = memo(function Schedule({
               placeholder="Search episodes"
               autoComplete="off"
               spellCheck={false}
-              className="rounded-lg border-border bg-muted pl-9 pr-8 [&::-webkit-search-cancel-button]:hidden"
+              className="h-10 rounded-lg border-border bg-muted pl-9 pr-3 text-base sm:h-9 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
             />
           </div>
         </div>
@@ -233,7 +233,7 @@ const Schedule = memo(function Schedule({
           )}
         </p>
       ) : (
-        <Table className="mt-4 table-fixed">
+        <Table className="mt-4 sm:table-fixed">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className={cn(headCls, "hidden w-16 sm:table-cell")}>
@@ -250,8 +250,8 @@ const Schedule = memo(function Schedule({
               if (row.type === "day") {
                 return (
                   <TableRow key={`d-${row.ms}-${i}`} className="hover:bg-transparent">
-                    <TableCell colSpan={3} className="pb-3 pt-6">
-                      <div className="flex items-baseline justify-between gap-4">
+                    <TableCell colSpan={3} className="pb-3 pt-6 whitespace-normal">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                         <span className="font-semibold tracking-tight text-2xl leading-none">
                           {fmtDay(row.ms, timeZone)}
                         </span>
@@ -266,7 +266,7 @@ const Schedule = memo(function Schedule({
               if (row.type === "gap") {
                 return (
                   <TableRow key={`g-${i}`} className="hover:bg-transparent">
-                    <TableCell colSpan={3} className="py-1.5">
+                    <TableCell colSpan={3} className="py-1.5 whitespace-normal">
                       <span className="block text-center font-mono text-[10px] text-muted-foreground/50">
                         &mdash;&nbsp;&nbsp;{row.label}&nbsp;&nbsp;&mdash;
                       </span>
@@ -340,7 +340,7 @@ const Schedule = memo(function Schedule({
 
       {/* Episode detail dialog */}
       <Dialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
-        <DialogContent className="gap-0 overflow-hidden border-border bg-background p-0 sm:max-w-md">
+        <DialogContent className="max-h-[85dvh] gap-0 overflow-y-auto border-border bg-background p-0 sm:max-w-md">
           <DialogHeader className="sr-only">
             <DialogTitle>{selected?.episodeName}</DialogTitle>
             <DialogDescription>Episode details</DialogDescription>
