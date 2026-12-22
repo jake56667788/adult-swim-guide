@@ -36,7 +36,7 @@ export function loadArt(slug: string, store: ArtMap): Promise<void> {
       for (const e of eps) {
         if (e?.name && e?.image) {
           entry.eps[norm(e.name)] = httpsUrl(
-            e.image.medium || e.image.original,
+            e.image.original || e.image.medium,
           );
         }
       }
