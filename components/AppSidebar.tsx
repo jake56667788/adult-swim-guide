@@ -62,9 +62,10 @@ function SidebarBody({
   slug,
   page,
   onSelect,
+  onNavigate,
   refreshState = "idle",
   onRefresh,
-}: Props) {
+}: Props & { onNavigate?: () => void }) {
   const listRef = useRef<HTMLDivElement>(null);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -101,6 +102,7 @@ function SidebarBody({
       <div className="flex flex-col gap-1 px-5 pb-4 pt-5">
         <Link
           href="/"
+          onClick={onNavigate}
           className="w-fit rounded-md text-lg font-semibold tracking-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           Adult Swim EPG
@@ -116,7 +118,7 @@ function SidebarBody({
           onKeyDown={onKeyDown}
           className="flex flex-col gap-0.5 px-3 pb-3"
         >
-          {shows.map((s) => {
+          {shows.map((s, i) => {
             const on = s.slug === slug;
             return (
               <button
@@ -125,8 +127,8 @@ function SidebarBody({
                 type="button"
                 role="tab"
                 aria-selected={on}
-                aria-controls="panel"
-                tabIndex={on ? 0 : -1}
+                aria-controls={page ? undefined : "panel"}
+                tabIndex={on || (!slug && i === 0) ? 0 : -1}
                 onClick={() => onSelect(s.slug)}
                 className={cn(
                   "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
@@ -153,6 +155,7 @@ function SidebarBody({
           <Link
             key={id}
             href={href}
+            onClick={onNavigate}
             aria-current={page === id ? "page" : undefined}
             className={cn(
               "flex items-center gap-3 rounded-md px-3 py-2 text-sm outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
@@ -242,6 +245,7 @@ const AppSidebar = memo(function AppSidebar(props: Props) {
             </SheetDescription>
             <SidebarBody
               {...props}
+              onNavigate={() => setOpen(false)}
               onSelect={(s) => {
                 props.onSelect(s);
                 setOpen(false);
