@@ -286,7 +286,7 @@ const Schedule = memo(function Schedule({
                   tabIndex={0}
                   aria-haspopup="dialog"
                   aria-label={`${ep.episodeName} details`}
-                  className={cn("cursor-pointer", on && "bg-white/[0.05]")}
+                  className={cn("cursor-pointer hover:bg-transparent", on && "bg-white/[0.05]")}
                 >
                   <TableCell className="hidden py-3 align-top sm:table-cell">
                     <div className="font-mono text-[14px] font-medium tabular-nums leading-none">
