@@ -11,12 +11,10 @@ import type { ArtMap } from "@/lib/art";
 import { artPoster, thumbFor } from "@/lib/art";
 import type { CurrentResponse, Episode } from "@/lib/api";
 import { useTimeZone } from "@/lib/tz";
-import { cn, code, fmtTime, minsWord } from "@/lib/utils";
+import { cn, code, fmtTime, https, minsWord } from "@/lib/utils";
 
 type Props = {
   slug: string;
-  showName: string;
-  chLabel: string;
   current: CurrentResponse | null;
   schedule: Episode[];
   art: ArtMap;
@@ -42,8 +40,6 @@ function WatchLiveButton({ slug }: { slug: string }) {
 
 const OnAir = memo(function OnAir({
   slug,
-  showName,
-  chLabel,
   current,
   schedule,
   art,
@@ -126,7 +122,7 @@ const OnAir = memo(function OnAir({
   const span = Math.max(1, end - start);
   const pct = Math.min(100, Math.max(0, ((t - start) / span) * 100));
   const minsLeft = Math.max(0, Math.ceil((end - t) / 60000));
-  const poster = current?.poster || artPoster(art, slug);
+  const poster = https(current?.poster) || artPoster(art, slug);
   const hasDesc =
     np.description && np.description !== "No description available.";
   const c = code(np.seasonNumber, np.episodeNumber);

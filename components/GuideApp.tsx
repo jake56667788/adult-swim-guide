@@ -13,10 +13,17 @@ import { fetchCurrent, fetchSchedule, fetchShows, refreshShow } from "@/lib/api"
 import type { CurrentResponse, ScheduleResponse, Show } from "@/lib/api";
 import { loadArt, type ArtMap } from "@/lib/art";
 import { channelName, FALLBACK_SHOWS } from "@/lib/meta";
-import { chNum } from "@/lib/utils";
 import AppSidebar, { type RefreshState } from "./AppSidebar";
 import OnAir from "./OnAir";
 import Schedule from "./Schedule";
+
+function safeDecodeHash(): string {
+  try {
+    return decodeURIComponent(location.hash.slice(1));
+  } catch {
+    return "";
+  }
+}
 
 export default function GuideApp({
   initialSlug,
@@ -152,7 +159,7 @@ export default function GuideApp({
       showsRef.current = list;
       setShows(list);
 
-      const hash = decodeURIComponent(location.hash.slice(1));
+      const hash = safeDecodeHash();
       const valid = (s?: string | null) => !!s && list.some((x) => x.slug === s);
       const target = valid(initialSlug)
         ? (initialSlug as string)
@@ -167,7 +174,7 @@ export default function GuideApp({
       startChannel(target);
     })();
     const onHash = () => {
-      const s = decodeURIComponent(location.hash.slice(1));
+      const s = safeDecodeHash();
       if (s && showsRef.current.some((x) => x.slug === s)) {
         router.replace(`/${s}`);
       }
@@ -198,11 +205,12 @@ export default function GuideApp({
 
   useEffect(() => {
     const t = setInterval(() => {
+      if (!slugRef.current) return;
       loadCurrent(slugRef.current);
       loadSchedule(slugRef.current, hoursRef.current);
     }, 60000);
     const onVis = () => {
-      if (!document.hidden) {
+      if (!document.hidden && slugRef.current) {
         loadCurrent(slugRef.current);
         loadSchedule(slugRef.current, hoursRef.current);
       }
@@ -256,16 +264,25 @@ export default function GuideApp({
   );
 
   const onRefresh = useCallback(async () => {
+    const s = slugRef.current;
+    if (!s) return;
     setRefreshState("busy");
     try {
-      await refreshShow(slugRef.current);
+      const ok = await refreshShow(s);
       await Promise.all([
-        loadCurrent(slugRef.current),
-        loadSchedule(slugRef.current, hoursRef.current),
+        loadCurrent(s),
+        loadSchedule(s, hoursRef.current),
       ]);
-      setRefreshState("done");
-      toast.success("Schedule refreshed");
+      if (slugRef.current !== s) return;
+      if (ok) {
+        setRefreshState("done");
+        toast.success("Schedule refreshed");
+      } else {
+        setRefreshState("failed");
+        toast.error("Couldn't refresh — try again");
+      }
     } catch {
+      if (slugRef.current !== s) return;
       setRefreshState("failed");
       toast.error("Couldn't refresh — try again");
     }
@@ -293,8 +310,6 @@ export default function GuideApp({
 
   const showName =
     shows.find((s) => s.slug === slug)?.name || channelName(slug);
-  const chIdx = shows.findIndex((s) => s.slug === slug);
-  const chLabel = chIdx >= 0 ? chNum(chIdx) : "";
 
   return (
     <div className="min-h-dvh bg-background lg:flex">
@@ -318,8 +333,6 @@ export default function GuideApp({
           >
             <OnAir
               slug={slug}
-              showName={showName}
-              chLabel={chLabel}
               current={current}
               schedule={scheduleData?.schedule ?? []}
               art={art}

@@ -99,9 +99,10 @@ const FAQS: { q: string; a: ReactNode }[] = [
     q: "How often does it update?",
     a: (
       <p>
-        The page polls Adult Swim&rsquo;s public schedule endpoints every minute
-        while open, and the XMLTV files are rebuilt on the same cycle, so DVR
-        guide data stays current without any manual action.
+        Schedule data is re-fetched from Adult Swim about every 30 minutes. The
+        page polls this guide&rsquo;s API every minute while open, and XMLTV
+        feeds are cached for up to 15 minutes, so DVR guide data stays current
+        without any manual action.
       </p>
     ),
   },

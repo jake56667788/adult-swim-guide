@@ -21,21 +21,28 @@ function FeedRow({
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     if (!value) return;
+    let ok = false;
     try {
       await navigator.clipboard.writeText(value);
-      toast.success("Feed URL copied", { description: value });
+      ok = true;
     } catch {
       const el = document.getElementById(id) as HTMLInputElement | null;
       if (el) {
-        el.select();
-        document.execCommand("copy");
-        toast.success("Feed URL copied", { description: value });
-      } else {
-        toast.error("Couldn't copy — select the URL manually");
+        try {
+          el.select();
+          ok = document.execCommand("copy");
+        } catch {
+          ok = false;
+        }
       }
     }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1200);
+    if (ok) {
+      toast.success("Feed URL copied", { description: value });
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1200);
+    } else {
+      toast.error("Couldn't copy — select the URL manually");
+    }
   };
   return (
     <div>

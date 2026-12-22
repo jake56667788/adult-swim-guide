@@ -175,6 +175,7 @@ const Schedule = memo(function Schedule({
             <Input
               id="search"
               type="search"
+              aria-label="Search episodes"
               value={query}
               onChange={(e) => onQuery(e.target.value)}
               placeholder="Search episodes"
@@ -296,7 +297,7 @@ const Schedule = memo(function Schedule({
                       {t.ap}
                     </div>
                   </TableCell>
-                  <TableCell className="py-3">
+                  <TableCell className="py-3 whitespace-normal">
                     <div className="flex min-w-0 items-start gap-3.5">
                       {img ? (
                         <Thumb

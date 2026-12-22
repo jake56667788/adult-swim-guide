@@ -23,19 +23,17 @@ export function loadArt(slug: string, store: ArtMap): Promise<void> {
 
   const p = (async () => {
     try {
-      const [info, eps] = await Promise.all([
-        fetch(`https://api.tvmaze.com/shows/${m.tv}`).then((r) => {
-          if (!r.ok) throw new Error(`tvmaze ${r.status}`);
-          return r.json();
-        }),
-        fetch(`https://api.tvmaze.com/shows/${m.tv}/episodes`).then((r) => {
-          if (!r.ok) throw new Error(`tvmaze ${r.status}`);
-          return r.json();
-        }),
-      ]);
+      const res = await fetch(
+        `https://api.tvmaze.com/shows/${m.tv}?embed=episodes`,
+      );
+      if (!res.ok) throw new Error(`tvmaze ${res.status}`);
+      const info = await res.json();
+      const eps = Array.isArray(info?._embedded?.episodes)
+        ? info._embedded.episodes
+        : [];
       const entry: ArtEntry = { poster: "", eps: {} };
       entry.poster = httpsUrl(info?.image?.original || info?.image?.medium);
-      for (const e of eps ?? []) {
+      for (const e of eps) {
         if (e?.name && e?.image) {
           entry.eps[norm(e.name)] = httpsUrl(
             e.image.medium || e.image.original,

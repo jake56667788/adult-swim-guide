@@ -136,11 +136,45 @@ episode_lookups = {}
 # Last schedule fetch attempt: { slug: (time.monotonic(), succeeded) }
 last_attempt = {}
 
+# Last TVMaze fetch attempt: { slug: (time.monotonic(), succeeded) }
+last_tvmaze_attempt = {}
+
 # Minimum seconds between forced re-fetches of one show (per server instance)
 REFRESH_COOLDOWN = 60
 
 # Lock for thread-safe updates to global schedule/metadata stores
 data_lock = threading.Lock()
+
+# Illegal XML 1.0 control characters that break XMLTV parsers
+_XML_ILLEGAL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def _to_https(url):
+    """Upgrade http:// image URLs to https:// to avoid mixed content."""
+    if not url or not isinstance(url, str):
+        return ""
+    return re.sub(r"^http:", "https:", url)
+
+
+def _xml_safe(text):
+    """Strip characters that are invalid in XML 1.0."""
+    return _XML_ILLEGAL_RE.sub("", text) if text else ""
+
+
+def _as_int(value):
+    """Return value if it is an int (excluding bool), else None."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    return None
+
+
+def _is_on_cooldown(attempts, slug):
+    with data_lock:
+        attempt = attempts.get(slug)
+    return bool(attempt and time.monotonic() - attempt[0] < REFRESH_COOLDOWN)
+
 
 # ─── Data Fetching ────────────────────────────────────────────────────────────
 
@@ -148,7 +182,8 @@ data_lock = threading.Lock()
 def fetch_schedule_from_adult_swim(slug):
     """Fetch schedule for a show and record the attempt for the cooldown."""
     ok = _fetch_schedule(slug)
-    last_attempt[slug] = (time.monotonic(), ok)
+    with data_lock:
+        last_attempt[slug] = (time.monotonic(), ok)
     return ok
 
 
@@ -173,7 +208,12 @@ def _fetch_schedule(slug):
             print(f"[{slug}] No __NEXT_DATA__ script tag found")
             return False
 
-        data = json.loads(script_tag.string)
+        raw_json = script_tag.string or script_tag.get_text()
+        if not raw_json:
+            print(f"[{slug}] Empty __NEXT_DATA__ script tag")
+            return False
+
+        data = json.loads(raw_json)
         redux_state = data.get("props", {}).get("__REDUX_STATE__", {})
         marathon_data = redux_state.get("marathon", {})
 
@@ -181,11 +221,11 @@ def _fetch_schedule(slug):
             for key in marathon_data.keys():
                 schedule = marathon_data[key]
                 if schedule and isinstance(schedule, list) and len(schedule) > 0:
-                    if slug not in schedule_data:
-                        schedule_data[slug] = {"schedule": [], "last_updated": None}
                     with data_lock:
-                        schedule_data[slug]["schedule"] = schedule
-                        schedule_data[slug]["last_updated"] = datetime.now()
+                        schedule_data[slug] = {
+                            "schedule": schedule,
+                            "last_updated": datetime.now(timezone.utc),
+                        }
                     print(f"[{slug}] Fetched {len(schedule)} episodes")
                     return True
 
@@ -199,9 +239,13 @@ def _fetch_schedule(slug):
 
 def refresh_show(slug):
     """Forced re-fetch, ignored if this show was tried within the cooldown."""
-    attempt = last_attempt.get(slug)
-    if attempt and time.monotonic() - attempt[0] < REFRESH_COOLDOWN:
-        return attempt[1]
+    with data_lock:
+        attempt = last_attempt.get(slug)
+        if attempt and time.monotonic() - attempt[0] < REFRESH_COOLDOWN:
+            return attempt[1]
+        # Reserve the slot before hitting upstream so concurrent requests
+        # do not all bypass the cooldown at once.
+        last_attempt[slug] = (time.monotonic(), False)
     ok = fetch_schedule_from_adult_swim(slug)
     fetch_tvmaze_data(slug)
     return ok
@@ -230,6 +274,7 @@ def fetch_tvmaze_data(slug):
         return False
 
     tvmaze_id = show_config["tvmaze_id"]
+    ok = False
 
     try:
         # One request for show and episodes: TVMaze allows about 20 calls per
@@ -244,9 +289,9 @@ def fetch_tvmaze_data(slug):
 
         # Store show poster
         images = show_info.get("image") or {}
-        show_posters[slug] = images.get("original") or images.get("medium", "")
+        poster_url = _to_https(images.get("original") or images.get("medium", ""))
 
-        episodes = show_info.get("_embedded", {}).get("episodes", [])
+        episodes = (show_info.get("_embedded") or {}).get("episodes") or []
 
         descs = {}
         imgs = {}
@@ -258,31 +303,40 @@ def fetch_tvmaze_data(slug):
                 continue
 
             # Description: the synopsis only (credits are dropped)
-            descs[name] = clean_summary(episode.get("summary")) or "No description available."
+            descs[name] = (
+                clean_summary(episode.get("summary")) or "No description available."
+            )
 
             # Episode image — use medium (landscape, fits Plex guide without cropping)
-            ep_image = episode.get("image", {})
+            ep_image = episode.get("image") or {}
             if ep_image:
-                imgs[name] = ep_image.get("medium") or ep_image.get("original", "")
+                imgs[name] = _to_https(
+                    ep_image.get("medium") or ep_image.get("original", "")
+                )
 
             # Season/Episode lookup
-            season = episode.get("season")
-            ep_num = episode.get("number")
+            season = _as_int(episode.get("season"))
+            ep_num = _as_int(episode.get("number"))
             if season and ep_num:
                 lookups[name] = (season, ep_num)
 
-        episode_descriptions[slug] = descs
-        episode_images[slug] = imgs
-        episode_lookups[slug] = lookups
+        with data_lock:
+            show_posters[slug] = poster_url
+            episode_descriptions[slug] = descs
+            episode_images[slug] = imgs
+            episode_lookups[slug] = lookups
 
         print(
-            f"[{slug}] Fetched {len(episodes)} episodes from TVMaze (poster: {'yes' if show_posters.get(slug) else 'no'})"
+            f"[{slug}] Fetched {len(episodes)} episodes from TVMaze (poster: {'yes' if poster_url else 'no'})"
         )
-        return True
+        ok = True
 
     except Exception as e:
         print(f"[{slug}] Error fetching TVMaze data: {e}")
-        return False
+
+    with data_lock:
+        last_tvmaze_attempt[slug] = (time.monotonic(), ok)
+    return ok
 
 
 def needs_refresh(slug):
@@ -291,7 +345,17 @@ def needs_refresh(slug):
     last_updated = show_schedule.get("last_updated")
     if not show_schedule.get("schedule") or last_updated is None:
         return True
-    return (datetime.now() - last_updated).total_seconds() > 1800
+    if last_updated.tzinfo is None:
+        return (datetime.now() - last_updated).total_seconds() > 1800
+    return (datetime.now(timezone.utc) - last_updated).total_seconds() > 1800
+
+
+def _needs_tvmaze_retry(slug):
+    return (
+        bool(SHOWS.get(slug, {}).get("tvmaze_id"))
+        and slug not in episode_descriptions
+        and not _is_on_cooldown(last_tvmaze_attempt, slug)
+    )
 
 
 def ensure_data(slug=None):
@@ -299,10 +363,11 @@ def ensure_data(slug=None):
     slugs = [slug] if slug else list(SHOWS.keys())
 
     for s in slugs:
-        if needs_refresh(s):
+        if needs_refresh(s) and not _is_on_cooldown(last_attempt, s):
             fetch_schedule_from_adult_swim(s)
-            fetch_tvmaze_data(s)
-        elif s not in episode_descriptions and SHOWS.get(s, {}).get("tvmaze_id"):
+            if not _is_on_cooldown(last_tvmaze_attempt, s):
+                fetch_tvmaze_data(s)
+        elif _needs_tvmaze_retry(s):
             # Schedule is fresh, but TVMaze metadata never loaded (e.g. a
             # transient failure on the very first request) — retry it.
             fetch_tvmaze_data(s)
@@ -318,8 +383,8 @@ def ensure_all_data():
     needs_work = [
         slug
         for slug in SHOWS
-        if needs_refresh(slug)
-        or (SHOWS[slug].get("tvmaze_id") and slug not in episode_descriptions)
+        if (needs_refresh(slug) and not _is_on_cooldown(last_attempt, slug))
+        or _needs_tvmaze_retry(slug)
     ]
     if not needs_work:
         return
@@ -329,9 +394,9 @@ def ensure_all_data():
 
 def has_upcoming(slug):
     """True when the show has at least one programme that has not ended."""
-    now_ms = datetime.now().timestamp() * 1000
+    now_ms = datetime.now(timezone.utc).timestamp() * 1000
     return any(
-        ep.get("startTime", 0) + ep.get("duration", 0) * 1000 > now_ms
+        (ep.get("startTime") or 0) + (ep.get("duration") or 0) * 1000 > now_ms
         for ep in schedule_data.get(slug, {}).get("schedule", [])
     )
 
@@ -344,11 +409,11 @@ def get_current_episode(slug):
     if not show_schedule:
         return None
 
-    current_time = datetime.now().timestamp() * 1000
+    current_time = datetime.now(timezone.utc).timestamp() * 1000
 
     for episode in show_schedule:
-        start_time = episode.get("startTime", 0)
-        duration = episode.get("duration", 0) * 1000
+        start_time = episode.get("startTime") or 0
+        duration = (episode.get("duration") or 0) * 1000
         end_time = start_time + duration
 
         if start_time <= current_time < end_time:
@@ -362,11 +427,11 @@ def get_next_episode(slug):
     if not show_schedule:
         return None
 
-    current_time = datetime.now().timestamp() * 1000
+    current_time = datetime.now(timezone.utc).timestamp() * 1000
 
     for i, episode in enumerate(show_schedule):
-        start_time = episode.get("startTime", 0)
-        duration = episode.get("duration", 0) * 1000
+        start_time = episode.get("startTime") or 0
+        duration = (episode.get("duration") or 0) * 1000
         end_time = start_time + duration
 
         if start_time <= current_time < end_time:
@@ -377,7 +442,7 @@ def get_next_episode(slug):
     # During a gap between programmes, "up next" should still identify the
     # first programme that has not started yet.
     for episode in show_schedule:
-        if episode.get("startTime", 0) > current_time:
+        if (episode.get("startTime") or 0) > current_time:
             return episode
 
     return None
@@ -387,12 +452,12 @@ def format_episode(episode, slug):
     if not episode:
         return None
 
-    start_time = episode.get("startTime", 0)
+    start_time = episode.get("startTime") or 0
     start_dt = datetime.fromtimestamp(start_time / 1000, tz=timezone.utc)
 
-    season = episode.get("seasonNumber")
-    ep_num = episode.get("episodeNumber")
-    episode_name = episode.get("episodeName", "Unknown")
+    season = _as_int(episode.get("seasonNumber"))
+    ep_num = _as_int(episode.get("episodeNumber"))
+    episode_name = episode.get("episodeName") or "Unknown"
 
     # Look up season/episode from TVMaze data if missing
     lookups = episode_lookups.get(slug, {})
@@ -410,7 +475,7 @@ def format_episode(episode, slug):
         "episodeNumber": ep_num,
         # Whole minutes, rounded up: rounding down made clients think an
         # episode had ended early and refetch in a loop.
-        "duration": math.ceil(episode.get("duration", 0) / 60),
+        "duration": math.ceil((episode.get("duration") or 0) / 60),
         "startTime": start_time,
         "startTimeFormatted": start_dt.strftime("%I:%M %p UTC"),
         "seriesName": show_config.get("name", episode.get("seriesName", "Unknown")),
@@ -494,8 +559,8 @@ def generate_epg_xml(slugs=None):
         prev_end_time = None
 
         for i, episode in enumerate(show_schedule):
-            start_ms = episode.get("startTime", 0)
-            duration_sec = episode.get("duration", 0)
+            start_ms = episode.get("startTime") or 0
+            duration_sec = episode.get("duration") or 0
             # UTC-aware timestamp so the XMLTV output is correct on any host.
             start_dt = datetime.fromtimestamp(start_ms / 1000, tz=timezone.utc)
             end_dt = start_dt + timedelta(seconds=duration_sec)
@@ -530,22 +595,22 @@ def generate_epg_xml(slugs=None):
             programme.set("start", xmltv_time(start_dt))
             programme.set("stop", xmltv_time(end_dt))
 
-            episode_name = episode.get("episodeName", "Unknown")
+            episode_name = episode.get("episodeName") or "Unknown"
 
             # Title = show/series name (XMLTV convention for Plex/Jellyfin/DVR)
             title = SubElement(programme, "title")
             title.set("lang", "en")
-            title.text = show["name"]
+            title.text = _xml_safe(show["name"])
 
             # Sub-title = episode name
             sub_title = SubElement(programme, "sub-title")
             sub_title.set("lang", "en")
-            sub_title.text = episode_name
+            sub_title.text = _xml_safe(episode_name)
 
             desc_text = descs.get(episode_name, "No description available.")
             desc = SubElement(programme, "desc")
             desc.set("lang", "en")
-            desc.text = desc_text
+            desc.text = _xml_safe(desc_text)
 
             # Programme poster — use show poster for all episodes
             if poster:
@@ -553,8 +618,8 @@ def generate_epg_xml(slugs=None):
                 icon.set("src", poster)
 
             # Episode number
-            season = episode.get("seasonNumber")
-            ep_num = episode.get("episodeNumber")
+            season = _as_int(episode.get("seasonNumber"))
+            ep_num = _as_int(episode.get("episodeNumber"))
 
             if (season is None or ep_num is None) and episode_name in lookups:
                 season, ep_num = lookups[episode_name]
@@ -572,11 +637,13 @@ def generate_epg_xml(slugs=None):
 
             category = SubElement(programme, "category")
             category.set("lang", "en")
-            category.text = show["category"]
+            category.text = _xml_safe(show["category"])
 
             prev_end_time = end_dt
 
-    xml_str = minidom.parseString(tostring(tv)).toprettyxml(indent="  ")
+    xml_str = minidom.parseString(tostring(tv)).toprettyxml(
+        indent="  ", encoding="utf-8"
+    ).decode("utf-8")
     return xml_str
 
 
@@ -618,6 +685,7 @@ class handler(BaseHTTPRequestHandler):
     def send_body(self, status, content_type, body, cache="no-store"):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Cache-Control", cache)
         if status == 503:
@@ -638,7 +706,10 @@ class handler(BaseHTTPRequestHandler):
         # A partial combined feed is cached briefly so it recovers quickly.
         ttl = 900 if len(loaded) == len(slugs) else 60
         self.send_body(
-            200, "application/xml", generate_epg_xml(slugs=slugs), edge_cache(ttl)
+            200,
+            "application/xml; charset=utf-8",
+            generate_epg_xml(slugs=slugs),
+            edge_cache(ttl),
         )
 
     def do_GET(self):
@@ -671,9 +742,9 @@ class handler(BaseHTTPRequestHandler):
         # ── API: List all shows ──
         if path == "/api/shows":
             host = self.headers.get("Host", "localhost")
-            protocol = (
-                "https" if "vercel" in host or "localhost" not in host else "http"
-            )
+            hostname = host.rsplit(":", 1)[0].lower() if ":" in host and not host.endswith("]") else host.lower()
+            is_local = hostname in ("localhost", "127.0.0.1", "[::1]")
+            protocol = "http" if is_local else "https"
             base_url = f"{protocol}://{host}"
 
             shows_list = []
@@ -742,14 +813,14 @@ class handler(BaseHTTPRequestHandler):
                     hours = 24
             hours = max(1, min(hours, 168))
 
-            current_time = datetime.now().timestamp() * 1000
+            current_time = datetime.now(timezone.utc).timestamp() * 1000
             end_time = current_time + (hours * 60 * 60 * 1000)
 
             show_schedule = schedule_data.get(slug, {}).get("schedule", [])
             filtered = []
             for episode in show_schedule:
-                start_time = episode.get("startTime", 0)
-                duration_ms = episode.get("duration", 0) * 1000
+                start_time = episode.get("startTime") or 0
+                duration_ms = (episode.get("duration") or 0) * 1000
                 # Include the episode already on the air. Comparing only the
                 # start time dropped it the moment it began, so the schedule
                 # list never contained the current program.
@@ -775,7 +846,10 @@ class handler(BaseHTTPRequestHandler):
         # ── API: Refresh ──
         if path == "/api/refresh":
             slug = params.get("show", [None])[0]
-            if slug and slug in SHOWS:
+            if slug is not None:
+                if slug not in SHOWS:
+                    self.send_json({"error": f'Show "{slug}" not found'}, status=404)
+                    return
                 success = refresh_show(slug)
             else:
                 # Refresh every show in parallel — fetching 13 streams
