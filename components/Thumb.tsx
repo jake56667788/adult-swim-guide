@@ -5,9 +5,15 @@ import { cn } from "@/lib/utils";
 export const Thumb = memo(function Thumb({
   src,
   className,
+  eager = false,
+  width,
+  height,
 }: {
   src: string;
   className?: string;
+  eager?: boolean;
+  width?: number;
+  height?: number;
 }) {
   if (!src) return null;
 
@@ -22,7 +28,10 @@ export const Thumb = memo(function Thumb({
       <img
         src={src}
         alt=""
-        loading="lazy"
+        width={width}
+        height={height}
+        loading={eager ? "eager" : "lazy"}
+        fetchPriority={eager ? "high" : undefined}
         decoding="async"
         className="absolute inset-0 h-full w-full object-cover"
       />
