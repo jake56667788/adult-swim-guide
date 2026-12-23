@@ -28,10 +28,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Thumb } from "./Thumb";
 import type { ArtMap } from "@/lib/art";
-import { thumbFor } from "@/lib/art";
+import { thumbFor, thumbFullFor } from "@/lib/art";
 import type { Episode } from "@/lib/api";
 import { BREAKS } from "@/lib/quotes";
 import { useTimeZone } from "@/lib/tz";
@@ -132,7 +131,7 @@ const Schedule = memo(function Schedule({
     }
   };
 
-  const selThumb = selected ? thumbFor(art, slug, selected) : "";
+  const selThumb = selected ? thumbFullFor(art, slug, selected) : "";
   const selCode = selected ? code(selected.seasonNumber, selected.episodeNumber) : "";
   const selDayKey = selected ? dayStamp(selected.startTime, timeZone) : "";
   const selHasDesc =
@@ -160,27 +159,37 @@ const Schedule = memo(function Schedule({
           </p>
         </div>
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-          <Tabs
-            value={String(hours)}
-            onValueChange={(v) => onHours(Number(v))}
-            className="gap-0"
+          <div
+            role="group"
+            aria-label="Time range"
+            className="inline-flex h-10 w-fit items-center gap-0.5 rounded-lg bg-muted p-[3px] sm:h-9"
           >
-            <TabsList aria-label="Time range" className="h-10 bg-muted sm:h-9">
-              {[
-                { value: 6, label: "6h" },
-                { value: 12, label: "12h" },
-                { value: 24, label: "24h" },
-              ].map((o) => (
-                <TabsTrigger
+            {[
+              { value: 6, label: "6h" },
+              { value: 12, label: "12h" },
+              { value: 24, label: "24h" },
+            ].map((o) => {
+              const active = hours === o.value;
+              return (
+                <Button
                   key={o.value}
-                  value={String(o.value)}
-                  className="px-4 font-mono text-[11px] data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm sm:px-3"
+                  type="button"
+                  variant={active ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={active}
+                  onClick={() => onHours(o.value)}
+                  className={cn(
+                    "h-full rounded-[calc(var(--radius)-2px)] px-4 font-mono text-[11px] sm:px-3",
+                    active
+                      ? "bg-card text-foreground shadow-sm hover:bg-card"
+                      : "text-muted-foreground hover:bg-transparent hover:text-foreground",
+                  )}
                 >
                   {o.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+                </Button>
+              );
+            })}
+          </div>
           <div className="relative sm:w-52">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -199,7 +208,7 @@ const Schedule = memo(function Schedule({
       </div>
 
       {loading && !episodes.length ? (
-        <div className="mt-6" aria-hidden="true">
+        <div className="mt-6 min-h-[420px]" aria-hidden="true">
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
@@ -278,7 +287,7 @@ const Schedule = memo(function Schedule({
                 return (
                   <TableRow key={`g-${i}`} className="hover:bg-transparent">
                     <TableCell colSpan={3} className="py-1.5 whitespace-normal">
-                      <span className="block text-center font-mono text-[10px] text-muted-foreground/50">
+                      <span className="block text-center font-mono text-[10px] text-muted-foreground">
                         &mdash;&nbsp;&nbsp;{row.label}&nbsp;&nbsp;&mdash;
                       </span>
                     </TableCell>
