@@ -75,6 +75,15 @@ export default function GuideApp({
     }, 60);
   }, []);
 
+  const ensureArt = useCallback((s: string) => {
+    if (!s || artStore.current[s]) return;
+    loadArt(s, artStore.current).then(() => {
+      if (artStore.current[s]) {
+        setArt({ ...artStore.current });
+      }
+    });
+  }, []);
+
   const loadCurrent = useCallback(async (s: string) => {
     setLoadingCurrent(true);
     try {
@@ -120,13 +129,11 @@ export default function GuideApp({
       setErrorCurrent(false);
       setErrorSchedule(false);
       setQuery("");
-      loadArt(next, artStore.current).then(() =>
-        setArt({ ...artStore.current }),
-      );
+      ensureArt(next);
       loadCurrent(next);
       loadSchedule(next, hoursRef.current);
     },
-    [loadCurrent, loadSchedule],
+    [ensureArt, loadCurrent, loadSchedule],
   );
 
   const selectShow = useCallback(
@@ -147,6 +154,11 @@ export default function GuideApp({
 
   useEffect(() => {
     let alive = true;
+    // Kick off artwork immediately for the initial route instead of blocking
+    // behind /api/shows (which waits for all 13 channels on cold starts).
+    if (initialSlug) {
+      ensureArt(initialSlug);
+    }
     (async () => {
       let list: Show[] = [];
       try {
@@ -206,11 +218,13 @@ export default function GuideApp({
   useEffect(() => {
     const t = setInterval(() => {
       if (!slugRef.current) return;
+      ensureArt(slugRef.current);
       loadCurrent(slugRef.current);
       loadSchedule(slugRef.current, hoursRef.current);
     }, 60000);
     const onVis = () => {
       if (!document.hidden && slugRef.current) {
+        ensureArt(slugRef.current);
         loadCurrent(slugRef.current);
         loadSchedule(slugRef.current, hoursRef.current);
       }
@@ -220,7 +234,7 @@ export default function GuideApp({
       clearInterval(t);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [loadCurrent, loadSchedule]);
+  }, [ensureArt, loadCurrent, loadSchedule]);
 
   useEffect(() => {
     if (now == null || rolling.current) return;
@@ -268,6 +282,7 @@ export default function GuideApp({
     if (!s) return;
     setRefreshState("busy");
     try {
+      ensureArt(s);
       const ok = await refreshShow(s);
       await Promise.all([
         loadCurrent(s),
@@ -287,7 +302,7 @@ export default function GuideApp({
       toast.add({ title: "Couldn't refresh — try again", type: "error" });
     }
     setTimeout(() => setRefreshState("idle"), 1500);
-  }, [loadCurrent, loadSchedule]);
+  }, [ensureArt, loadCurrent, loadSchedule]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
