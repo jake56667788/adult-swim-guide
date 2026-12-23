@@ -211,6 +211,51 @@ def fetch_schedule_from_adult_swim(slug):
     return ok
 
 
+def _select_marathon_schedule(marathon_data, slug):
+    """Pick the best marathon schedule list for `slug`.
+
+    Prefers a key matching the show slug or configured channel_id when
+    multiple non-empty keys are present, falling back to the first non-empty
+    list otherwise. Returns (selected_key, schedule_list, candidate_keys).
+    """
+    if not isinstance(marathon_data, dict):
+        return None, None, []
+
+    candidates = [
+        (key, val)
+        for key, val in marathon_data.items()
+        if val and isinstance(val, list) and len(val) > 0
+    ]
+    if not candidates:
+        return None, None, []
+
+    candidate_keys = [k for k, _ in candidates]
+    if len(candidates) == 1:
+        return candidates[0][0], candidates[0][1], candidate_keys
+
+    norm_slug = _norm_title(slug)
+    channel_id = SHOWS.get(slug, {}).get("channel_id", "")
+    norm_channel = _norm_title(channel_id)
+
+    # 1. Exact normalized match against slug or channel_id
+    for key, val in candidates:
+        nk = _norm_title(str(key))
+        if nk and (nk == norm_slug or (norm_channel and nk == norm_channel)):
+            return key, val, candidate_keys
+
+    # 2. Substring match against slug or channel_id
+    for key, val in candidates:
+        nk = _norm_title(str(key))
+        if nk and (
+            (norm_slug and norm_slug in nk)
+            or (norm_channel and norm_channel in nk)
+        ):
+            return key, val, candidate_keys
+
+    # 3. Fallback to the first non-empty list
+    return candidates[0][0], candidates[0][1], candidate_keys
+
+
 def _fetch_schedule(slug):
     """Fetch schedule for a given show from Adult Swim streams."""
     url = f"https://www.adultswim.com/streams/{slug}"
@@ -241,17 +286,23 @@ def _fetch_schedule(slug):
         redux_state = data.get("props", {}).get("__REDUX_STATE__", {})
         marathon_data = redux_state.get("marathon", {})
 
-        if marathon_data:
-            for key in marathon_data.keys():
-                schedule = marathon_data[key]
-                if schedule and isinstance(schedule, list) and len(schedule) > 0:
-                    with data_lock:
-                        schedule_data[slug] = {
-                            "schedule": schedule,
-                            "last_updated": datetime.now(timezone.utc),
-                        }
-                    print(f"[{slug}] Fetched {len(schedule)} episodes")
-                    return True
+        selected_key, schedule, candidate_keys = _select_marathon_schedule(
+            marathon_data, slug
+        )
+        if schedule:
+            with data_lock:
+                schedule_data[slug] = {
+                    "schedule": schedule,
+                    "last_updated": datetime.now(timezone.utc),
+                }
+            if len(candidate_keys) > 1:
+                print(
+                    f"[{slug}] Multiple marathon keys {candidate_keys}; "
+                    f"selected '{selected_key}' ({len(schedule)} episodes)"
+                )
+            else:
+                print(f"[{slug}] Fetched {len(schedule)} episodes")
+            return True
 
         print(f"[{slug}] No marathon data found")
         return False
