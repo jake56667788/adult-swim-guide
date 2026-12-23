@@ -3,6 +3,7 @@ Adult Swim EPG - Multi-Show Vercel Serverless API
 Supports 13 Adult Swim 24/7 marathon streams with Plex-compatible XMLTV output.
 """
 
+import hmac
 import html
 import json
 import math
@@ -14,7 +15,7 @@ import threading
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
-from xml.dom import minidom
+import xml.etree.ElementTree as ET
 from xml.etree.ElementTree import Element, SubElement, tostring
 
 import requests
@@ -148,6 +149,16 @@ data_lock = threading.Lock()
 # Illegal XML 1.0 control characters that break XMLTV parsers
 _XML_ILLEGAL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
+# Strip punctuation/whitespace for resilient title matching across APIs
+_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
+
+
+def _norm_title(name):
+    """Normalize an episode title (lowercase alphanumeric only)."""
+    if not name or not isinstance(name, str):
+        return ""
+    return _NON_ALNUM_RE.sub("", name.lower()).strip()
+
 
 def _to_https(url):
     """Upgrade http:// image URLs to https:// to avoid mixed content."""
@@ -251,16 +262,15 @@ def _fetch_schedule(slug):
 
 
 def refresh_show(slug):
-    """Forced re-fetch, ignored if this show was tried within the cooldown."""
-    with data_lock:
-        attempt = last_attempt.get(slug)
-        if attempt and time.monotonic() - attempt[0] < REFRESH_COOLDOWN:
-            return attempt[1]
-        # Reserve the slot before hitting upstream so concurrent requests
-        # do not all bypass the cooldown at once.
-        last_attempt[slug] = (time.monotonic(), False)
-    ok = fetch_schedule_from_adult_swim(slug)
-    fetch_tvmaze_data(slug)
+    """Forced re-fetch, respecting per-show cooldowns for upstream APIs."""
+    if _reserve_attempt(last_attempt, slug):
+        ok = fetch_schedule_from_adult_swim(slug)
+    else:
+        with data_lock:
+            attempt = last_attempt.get(slug)
+            ok = bool(attempt and attempt[1])
+    if _reserve_attempt(last_tvmaze_attempt, slug):
+        fetch_tvmaze_data(slug)
     return ok
 
 
@@ -295,7 +305,13 @@ def fetch_tvmaze_data(slug):
         url = f"https://api.tvmaze.com/shows/{tvmaze_id}?embed=episodes"
         resp = requests.get(url, timeout=10)
         if resp.status_code == 429:
-            time.sleep(2)
+            retry_after_raw = resp.headers.get("Retry-After", "2")
+            try:
+                delay = float(retry_after_raw)
+            except (TypeError, ValueError):
+                delay = 2.0
+            delay = max(0.5, min(delay, 5.0))
+            time.sleep(delay)
             resp = requests.get(url, timeout=10)
         resp.raise_for_status()
         show_info = resp.json()
@@ -311,19 +327,19 @@ def fetch_tvmaze_data(slug):
         lookups = {}
 
         for episode in episodes:
-            name = episode.get("name")
-            if not name:
+            key = _norm_title(episode.get("name"))
+            if not key:
                 continue
 
             # Description: the synopsis only (credits are dropped)
-            descs[name] = (
+            descs[key] = (
                 clean_summary(episode.get("summary")) or "No description available."
             )
 
             # Episode image — prefer original (full resolution), fall back to medium
             ep_image = episode.get("image") or {}
             if ep_image:
-                imgs[name] = _to_https(
+                imgs[key] = _to_https(
                     ep_image.get("original") or ep_image.get("medium", "")
                 )
 
@@ -331,7 +347,7 @@ def fetch_tvmaze_data(slug):
             season = _as_int(episode.get("season"))
             ep_num = _as_int(episode.get("number"))
             if season and ep_num:
-                lookups[name] = (season, ep_num)
+                lookups[key] = (season, ep_num)
 
         with data_lock:
             show_posters[slug] = poster_url
@@ -354,8 +370,9 @@ def fetch_tvmaze_data(slug):
 
 def needs_refresh(slug):
     """True when a show has no schedule, or its schedule is older than 30 minutes."""
-    show_schedule = schedule_data.get(slug, {})
-    last_updated = show_schedule.get("last_updated")
+    with data_lock:
+        show_schedule = schedule_data.get(slug, {})
+        last_updated = show_schedule.get("last_updated")
     if not show_schedule.get("schedule") or last_updated is None:
         return True
     if last_updated.tzinfo is None:
@@ -364,11 +381,11 @@ def needs_refresh(slug):
 
 
 def _needs_tvmaze_retry(slug):
-    return (
-        bool(SHOWS.get(slug, {}).get("tvmaze_id"))
-        and slug not in episode_descriptions
-        and not _is_on_cooldown(last_tvmaze_attempt, slug)
-    )
+    if not SHOWS.get(slug, {}).get("tvmaze_id"):
+        return False
+    with data_lock:
+        missing_descs = slug not in episode_descriptions
+    return missing_descs and not _is_on_cooldown(last_tvmaze_attempt, slug)
 
 
 def ensure_data(slug=None):
@@ -408,9 +425,11 @@ def ensure_all_data():
 def has_upcoming(slug):
     """True when the show has at least one programme that has not ended."""
     now_ms = datetime.now(timezone.utc).timestamp() * 1000
+    with data_lock:
+        episodes = list(schedule_data.get(slug, {}).get("schedule", []))
     return any(
         (ep.get("startTime") or 0) + (ep.get("duration") or 0) * 1000 > now_ms
-        for ep in schedule_data.get(slug, {}).get("schedule", [])
+        for ep in episodes
     )
 
 
@@ -418,7 +437,8 @@ def has_upcoming(slug):
 
 
 def get_current_episode(slug):
-    show_schedule = schedule_data.get(slug, {}).get("schedule", [])
+    with data_lock:
+        show_schedule = list(schedule_data.get(slug, {}).get("schedule", []))
     if not show_schedule:
         return None
 
@@ -436,7 +456,8 @@ def get_current_episode(slug):
 
 
 def get_next_episode(slug):
-    show_schedule = schedule_data.get(slug, {}).get("schedule", [])
+    with data_lock:
+        show_schedule = list(schedule_data.get(slug, {}).get("schedule", []))
     if not show_schedule:
         return None
 
@@ -472,13 +493,14 @@ def format_episode(episode, slug):
     ep_num = _as_int(episode.get("episodeNumber"))
     episode_name = episode.get("episodeName") or "Unknown"
 
-    # Look up season/episode from TVMaze data if missing
-    lookups = episode_lookups.get(slug, {})
-    if (season is None or ep_num is None) and episode_name in lookups:
-        season, ep_num = lookups[episode_name]
-
-    descs = episode_descriptions.get(slug, {})
-    description = descs.get(episode_name, "No description available.")
+    # Look up season/episode and description from TVMaze data (normalized key)
+    norm_name = _norm_title(episode_name)
+    with data_lock:
+        lookups = episode_lookups.get(slug, {})
+        descs = episode_descriptions.get(slug, {})
+        if (season is None or ep_num is None) and norm_name in lookups:
+            season, ep_num = lookups[norm_name]
+        description = descs.get(norm_name, "No description available.")
 
     show_config = SHOWS.get(slug, {})
 
@@ -540,6 +562,16 @@ def generate_epg_xml(slugs=None):
     tv.set("generator-info-name", "Adult Swim EPG")
     tv.set("generator-info-url", "https://www.adultswim.com")
 
+    # Take shallow snapshots under data_lock so serialization runs lock-free.
+    with data_lock:
+        posters_snap = {s: show_posters.get(s, "") for s in slugs}
+        schedules_snap = {
+            s: list(schedule_data.get(s, {}).get("schedule", [])) for s in slugs
+        }
+        descs_snap = {s: dict(episode_descriptions.get(s, {})) for s in slugs}
+        imgs_snap = {s: dict(episode_images.get(s, {})) for s in slugs}
+        lookups_snap = {s: dict(episode_lookups.get(s, {})) for s in slugs}
+
     # Add channels
     for slug in slugs:
         show = SHOWS.get(slug)
@@ -553,7 +585,7 @@ def generate_epg_xml(slugs=None):
         display_name.text = f"{show['name']} 24/7"
 
         # Channel icon/poster for Plex
-        poster = show_posters.get(slug, "")
+        poster = posters_snap.get(slug, "")
         if poster:
             icon = SubElement(channel, "icon")
             icon.set("src", poster)
@@ -564,10 +596,11 @@ def generate_epg_xml(slugs=None):
         if not show:
             continue
 
-        show_schedule = schedule_data.get(slug, {}).get("schedule", [])
-        descs = episode_descriptions.get(slug, {})
-        lookups = episode_lookups.get(slug, {})
-        poster = show_posters.get(slug, "")
+        show_schedule = schedules_snap.get(slug, [])
+        descs = descs_snap.get(slug, {})
+        imgs = imgs_snap.get(slug, {})
+        lookups = lookups_snap.get(slug, {})
+        poster = posters_snap.get(slug, "")
         quote_index = 0
         prev_end_time = None
 
@@ -620,22 +653,24 @@ def generate_epg_xml(slugs=None):
             sub_title.set("lang", "en")
             sub_title.text = _xml_safe(episode_name)
 
-            desc_text = descs.get(episode_name, "No description available.")
+            norm_name = _norm_title(episode_name)
+            desc_text = descs.get(norm_name, "No description available.")
             desc = SubElement(programme, "desc")
             desc.set("lang", "en")
             desc.text = _xml_safe(desc_text)
 
-            # Programme poster — use show poster for all episodes
-            if poster:
+            # Programme artwork — prefer per-episode image, fall back to show poster
+            ep_icon = imgs.get(norm_name) or poster
+            if ep_icon:
                 icon = SubElement(programme, "icon")
-                icon.set("src", poster)
+                icon.set("src", ep_icon)
 
             # Episode number
             season = _as_int(episode.get("seasonNumber"))
             ep_num = _as_int(episode.get("episodeNumber"))
 
-            if (season is None or ep_num is None) and episode_name in lookups:
-                season, ep_num = lookups[episode_name]
+            if (season is None or ep_num is None) and norm_name in lookups:
+                season, ep_num = lookups[norm_name]
 
             if season and ep_num:
                 # onscreen format: S01E01
@@ -654,10 +689,9 @@ def generate_epg_xml(slugs=None):
 
             prev_end_time = end_dt
 
-    xml_str = minidom.parseString(tostring(tv)).toprettyxml(
-        indent="  ", encoding="utf-8"
-    ).decode("utf-8")
-    return xml_str
+    if hasattr(ET, "indent"):
+        ET.indent(tv, space="  ")
+    return tostring(tv, encoding="utf-8", xml_declaration=True).decode("utf-8")
 
 
 # ─── Static Files ─────────────────────────────────────────────────────────────
@@ -695,7 +729,9 @@ def edge_cache(seconds):
 
 
 class handler(BaseHTTPRequestHandler):
-    def send_body(self, status, content_type, body, cache="no-store"):
+    def send_body(
+        self, status, content_type, body, cache="no-store", extra_headers=None
+    ):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -703,11 +739,20 @@ class handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", cache)
         if status == 503:
             self.send_header("Retry-After", "300")
+        if extra_headers:
+            for key, value in extra_headers.items():
+                self.send_header(key, value)
         self.end_headers()
         self.wfile.write(body.encode())
 
-    def send_json(self, payload, status=200, cache="no-store"):
-        self.send_body(status, "application/json", json.dumps(payload), cache)
+    def send_json(self, payload, status=200, cache="no-store", extra_headers=None):
+        self.send_body(
+            status,
+            "application/json",
+            json.dumps(payload),
+            cache,
+            extra_headers=extra_headers,
+        )
 
     def send_epg(self, slugs):
         """Serve XMLTV, or 503 when there is nothing current to serve, so that
@@ -754,6 +799,10 @@ class handler(BaseHTTPRequestHandler):
 
         # ── API: List all shows ──
         if path == "/api/shows":
+            ensure_all_data()
+            with data_lock:
+                posters_snap = dict(show_posters)
+
             host = self.headers.get("Host", "localhost")
             hostname = host.rsplit(":", 1)[0].lower() if ":" in host and not host.endswith("]") else host.lower()
             is_local = hostname in ("localhost", "127.0.0.1", "[::1]")
@@ -768,7 +817,7 @@ class handler(BaseHTTPRequestHandler):
                         "name": show["name"],
                         "channel_id": show["channel_id"],
                         "category": show["category"],
-                        "poster": show_posters.get(slug, ""),
+                        "poster": posters_snap.get(slug, ""),
                         "epg_url": f"{base_url}/epg/{slug}.xml",
                         "stream_url": f"https://www.adultswim.com/streams/{slug}",
                     }
@@ -788,20 +837,23 @@ class handler(BaseHTTPRequestHandler):
         if path == "/api/current":
             slug = params.get("show", ["rick-and-morty"])[0]
             if slug not in SHOWS:
-                slug = "rick-and-morty"
+                self.send_json({"error": f'Show "{slug}" not found'}, status=404)
+                return
 
             ensure_data(slug)
             current = get_current_episode(slug)
             next_ep = get_next_episode(slug)
 
-            show_last_updated = schedule_data.get(slug, {}).get("last_updated")
+            with data_lock:
+                show_last_updated = schedule_data.get(slug, {}).get("last_updated")
+                poster = show_posters.get(slug, "")
 
             self.send_json(
                 {
                     "now_playing": format_episode(current, slug),
                     "up_next": format_episode(next_ep, slug),
                     "show": SHOWS[slug]["name"],
-                    "poster": show_posters.get(slug, ""),
+                    "poster": poster,
                     "last_updated": show_last_updated.isoformat()
                     if show_last_updated
                     else None,
@@ -814,22 +866,32 @@ class handler(BaseHTTPRequestHandler):
         if path == "/api/schedule" or path.startswith("/api/schedule/"):
             slug = params.get("show", ["rick-and-morty"])[0]
             if slug not in SHOWS:
-                slug = "rick-and-morty"
-
-            ensure_data(slug)
+                self.send_json({"error": f'Show "{slug}" not found'}, status=404)
+                return
 
             hours = 24
             if "/" in path and path != "/api/schedule":
+                raw_hours = path.split("/")[-1]
                 try:
-                    hours = int(path.split("/")[-1])
+                    hours = int(raw_hours)
                 except ValueError:
-                    hours = 24
+                    self.send_json(
+                        {"error": f'Invalid hours value "{raw_hours}"'},
+                        status=400,
+                    )
+                    return
             hours = max(1, min(hours, 168))
+
+            ensure_data(slug)
 
             current_time = datetime.now(timezone.utc).timestamp() * 1000
             end_time = current_time + (hours * 60 * 60 * 1000)
 
-            show_schedule = schedule_data.get(slug, {}).get("schedule", [])
+            with data_lock:
+                show_entry = schedule_data.get(slug, {})
+                show_schedule = list(show_entry.get("schedule", []))
+                show_last_updated = show_entry.get("last_updated")
+
             filtered = []
             for episode in show_schedule:
                 start_time = episode.get("startTime") or 0
@@ -839,8 +901,6 @@ class handler(BaseHTTPRequestHandler):
                 # list never contained the current program.
                 if start_time + duration_ms > current_time and start_time <= end_time:
                     filtered.append(format_episode(episode, slug))
-
-            show_last_updated = schedule_data.get(slug, {}).get("last_updated")
 
             self.send_json(
                 {
@@ -856,34 +916,30 @@ class handler(BaseHTTPRequestHandler):
             )
             return
 
-        # ── API: Refresh ──
+        # ── API: Refresh (POST only) ──
         if path == "/api/refresh":
-            slug = params.get("show", [None])[0]
-            if slug is not None:
-                if slug not in SHOWS:
-                    self.send_json({"error": f'Show "{slug}" not found'}, status=404)
-                    return
-                success = refresh_show(slug)
-            else:
-                # Refresh every show in parallel — fetching 13 streams
-                # sequentially can exceed the function time limit.
-                with ThreadPoolExecutor(max_workers=6) as pool:
-                    success = all(list(pool.map(refresh_show, SHOWS.keys())))
-
-            self.send_json({"success": success, "total_shows": len(SHOWS)})
+            self.send_json(
+                {"error": "Method not allowed. Use POST."},
+                status=405,
+                extra_headers={"Allow": "POST"},
+            )
             return
 
         # ── API: Status ──
         if path == "/api/status":
+            with data_lock:
+                sched_snap = {s: schedule_data.get(s, {}) for s in SHOWS}
+                posters_snap = dict(show_posters)
+
             show_statuses = {}
             for slug, show in SHOWS.items():
-                show_sched = schedule_data.get(slug, {})
+                show_sched = sched_snap.get(slug, {})
                 last_updated = show_sched.get("last_updated")
                 show_statuses[slug] = {
                     "name": show["name"],
                     "episodes_loaded": len(show_sched.get("schedule", [])),
                     "last_updated": last_updated.isoformat() if last_updated else None,
-                    "has_poster": bool(show_posters.get(slug)),
+                    "has_poster": bool(posters_snap.get(slug)),
                 }
 
             self.send_json(
@@ -916,4 +972,40 @@ class handler(BaseHTTPRequestHandler):
         # Previously this returned HTTP 200 with a "Template not found" HTML
         # page (left over from the v1 Flask setup, which referenced templates/
         # and static/ directories that don't exist in this repo).
+        self.send_json({"error": "Not found"}, status=404)
+
+    def do_POST(self):
+        parsed_path = urlparse(self.path)
+        params = parse_qs(parsed_path.query)
+        path = params.get("__p", [parsed_path.path])[0]
+
+        # ── API: Refresh ──
+        if path == "/api/refresh":
+            secret = os.environ.get("REFRESH_SECRET", "")
+            if secret:
+                auth_header = self.headers.get("Authorization", "")
+                provided = (
+                    auth_header[len("Bearer "):].strip()
+                    if auth_header.startswith("Bearer ")
+                    else self.headers.get("X-Refresh-Secret", "").strip()
+                )
+                if not hmac.compare_digest(provided, secret):
+                    self.send_json({"error": "Unauthorized"}, status=401)
+                    return
+
+            slug = params.get("show", [None])[0]
+            if slug is not None:
+                if slug not in SHOWS:
+                    self.send_json({"error": f'Show "{slug}" not found'}, status=404)
+                    return
+                success = refresh_show(slug)
+            else:
+                # Refresh every show in parallel — fetching 13 streams
+                # sequentially can exceed the function time limit.
+                with ThreadPoolExecutor(max_workers=6) as pool:
+                    success = all(list(pool.map(refresh_show, SHOWS.keys())))
+
+            self.send_json({"success": success, "total_shows": len(SHOWS)})
+            return
+
         self.send_json({"error": "Not found"}, status=404)
