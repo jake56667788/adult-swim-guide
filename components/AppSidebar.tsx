@@ -64,7 +64,6 @@ function ChannelRow({
   active,
   pinned,
   tabIndex,
-  controlsId,
   onSelect,
   onTogglePin,
 }: {
@@ -72,7 +71,6 @@ function ChannelRow({
   active: boolean;
   pinned: boolean;
   tabIndex: number;
-  controlsId?: string;
   onSelect: (slug: string) => void;
   onTogglePin: (slug: string) => void;
 }) {
@@ -88,9 +86,8 @@ function ChannelRow({
       <button
         id={`tab-${show.slug}`}
         type="button"
-        role="tab"
-        aria-selected={active}
-        aria-controls={controlsId}
+        data-channel-item="true"
+        aria-current={active ? "page" : undefined}
         tabIndex={tabIndex}
         onClick={() => onSelect(show.slug)}
         className="min-w-0 flex-1 truncate rounded-md px-3 py-2 text-left text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
@@ -135,13 +132,13 @@ function SidebarBody({
   onTogglePin: (slug: string) => void;
   onNavigate?: () => void;
 }) {
-  const listRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLElement>(null);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const root = listRef.current;
     if (!root) return;
     const tabs = Array.from(
-      root.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+      root.querySelectorAll<HTMLButtonElement>('[data-channel-item="true"]'),
     );
     const i = tabs.indexOf(document.activeElement as HTMLButtonElement);
     if (i < 0) return;
@@ -185,11 +182,9 @@ function SidebarBody({
       </div>
 
       <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block">
-        <div
+        <nav
           ref={listRef}
-          role="tablist"
           aria-label="Channel"
-          aria-orientation="vertical"
           onKeyDown={onKeyDown}
           className="flex flex-col px-3 pb-3"
         >
@@ -208,7 +203,6 @@ function SidebarBody({
                       active={on}
                       pinned
                       tabIndex={on || (!slug && s.slug === firstTabSlug) ? 0 : -1}
-                      controlsId={page ? undefined : "panel"}
                       onSelect={onSelect}
                       onTogglePin={onTogglePin}
                     />
@@ -233,14 +227,13 @@ function SidebarBody({
                   active={on}
                   pinned={false}
                   tabIndex={on || (!slug && s.slug === firstTabSlug) ? 0 : -1}
-                  controlsId={page ? undefined : "panel"}
                   onSelect={onSelect}
                   onTogglePin={onTogglePin}
                 />
               );
             })}
           </div>
-        </div>
+        </nav>
       </ScrollArea>
 
       <nav

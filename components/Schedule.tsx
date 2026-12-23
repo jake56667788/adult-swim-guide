@@ -31,6 +31,7 @@ import {
 import { Thumb } from "./Thumb";
 import type { ArtMap } from "@/lib/art";
 import { thumbFor, thumbFullFor } from "@/lib/art";
+import { CHANNEL_META } from "@/lib/meta";
 import type { Episode } from "@/lib/api";
 import { BREAKS } from "@/lib/quotes";
 import { useTimeZone } from "@/lib/tz";
@@ -314,7 +315,7 @@ const Schedule = memo(function Schedule({
                     <div className="font-mono text-[14px] font-medium tabular-nums leading-none">
                       {t.hm}
                     </div>
-                    <div className="mt-1.5 font-mono text-[9px] leading-none text-muted-foreground/60">
+                    <div className="mt-1.5 font-mono text-[9px] leading-none text-muted-foreground">
                       {t.ap}
                     </div>
                   </TableCell>
@@ -324,6 +325,11 @@ const Schedule = memo(function Schedule({
                         <Thumb
                           src={img}
                           className="aspect-video w-24 shrink-0 sm:w-20"
+                        />
+                      ) : CHANNEL_META[slug]?.tv ? (
+                        <span
+                          aria-hidden="true"
+                          className="aspect-video w-24 shrink-0 rounded-md bg-muted/30 sm:w-20"
                         />
                       ) : null}
                       <div className="min-w-0 flex-1">

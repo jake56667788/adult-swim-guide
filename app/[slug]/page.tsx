@@ -1,10 +1,41 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import GuideApp from "@/components/GuideApp";
+import type { CurrentResponse, ScheduleResponse } from "@/lib/api";
 import { CHANNEL_NAMES } from "@/lib/meta";
-import { pageMeta, ROOT_DESCRIPTION, ROOT_TITLE } from "@/lib/site";
+import { pageMeta, ROOT_DESCRIPTION, ROOT_TITLE, SITE_URL } from "@/lib/site";
 
-export function generateStaticParams() {
-  return Object.keys(CHANNEL_NAMES).map((slug) => ({ slug }));
+export const dynamic = "force-dynamic";
+
+async function resolveOrigin(): Promise<string> {
+  try {
+    const h = await headers();
+    const host = h.get("x-forwarded-host") || h.get("host");
+    if (host) {
+      const proto =
+        h.get("x-forwarded-proto") ||
+        (host.startsWith("localhost") || host.startsWith("127.0.0.1")
+          ? "http"
+          : "https");
+      return `${proto}://${host}`;
+    }
+  } catch {
+    // Fallback to configured site URL if request headers are unavailable.
+  }
+  return SITE_URL;
+}
+
+async function fetchInitial<T>(url: string): Promise<T | null> {
+  try {
+    const res = await fetch(url, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
 }
 
 export async function generateMetadata({
@@ -33,5 +64,23 @@ export default async function ChannelPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  return <GuideApp initialSlug={slug} />;
+  let initialCurrent: CurrentResponse | null = null;
+  let initialSchedule: ScheduleResponse | null = null;
+
+  if (CHANNEL_NAMES[slug]) {
+    const origin = await resolveOrigin();
+    const encoded = encodeURIComponent(slug);
+    [initialCurrent, initialSchedule] = await Promise.all([
+      fetchInitial<CurrentResponse>(`${origin}/api/current?show=${encoded}`),
+      fetchInitial<ScheduleResponse>(`${origin}/api/schedule/6?show=${encoded}`),
+    ]);
+  }
+
+  return (
+    <GuideApp
+      initialSlug={slug}
+      initialCurrent={initialCurrent}
+      initialSchedule={initialSchedule}
+    />
+  );
 }

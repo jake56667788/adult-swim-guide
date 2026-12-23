@@ -27,9 +27,13 @@ function safeDecodeHash(): string {
 
 export default function GuideApp({
   initialSlug,
+  initialCurrent,
+  initialSchedule,
   children,
 }: {
   initialSlug?: string;
+  initialCurrent?: CurrentResponse | null;
+  initialSchedule?: ScheduleResponse | null;
   children?: ReactNode;
 }) {
   const router = useRouter();
@@ -38,10 +42,12 @@ export default function GuideApp({
   const [slug, setSlug] = useState(initialSlug ?? "");
   const [hours, setHours] = useState(6);
   const [query, setQuery] = useState("");
-  const [current, setCurrent] = useState<CurrentResponse | null>(null);
-  const [scheduleData, setScheduleData] = useState<ScheduleResponse | null>(null);
-  const [loadingCurrent, setLoadingCurrent] = useState(true);
-  const [loadingSchedule, setLoadingSchedule] = useState(true);
+  const [current, setCurrent] = useState<CurrentResponse | null>(initialCurrent ?? null);
+  const [scheduleData, setScheduleData] = useState<ScheduleResponse | null>(
+    initialSchedule ?? null,
+  );
+  const [loadingCurrent, setLoadingCurrent] = useState(!initialCurrent);
+  const [loadingSchedule, setLoadingSchedule] = useState(!initialSchedule);
   const [errorCurrent, setErrorCurrent] = useState(false);
   const [errorSchedule, setErrorSchedule] = useState(false);
   const [refreshState, setRefreshState] = useState<RefreshState>("idle");
@@ -183,7 +189,17 @@ export default function GuideApp({
         router.replace(`/${target}`);
       }
 
-      startChannel(target);
+      if (
+        initialSlug &&
+        target === initialSlug &&
+        (initialCurrent || initialSchedule)
+      ) {
+        slugRef.current = target;
+        setSlug(target);
+        ensureArt(target);
+      } else {
+        startChannel(target);
+      }
     })();
     const onHash = () => {
       const s = safeDecodeHash();
@@ -342,7 +358,6 @@ export default function GuideApp({
         <main id="main" className="min-w-0">
           <div
             id="panel"
-            role="tabpanel"
             aria-label={showName || "Channel"}
             className="mx-auto max-w-[920px] px-4 md:px-10"
           >
