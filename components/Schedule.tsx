@@ -42,9 +42,14 @@ type Row =
   | { type: "gap"; label: string }
   | { type: "ep"; ep: Episode };
 
-function buildRows(list: Episode[], filtered: boolean, tz?: string): Row[] {
+function buildRows(
+  list: Episode[],
+  filtered: boolean,
+  tz: string | undefined,
+  todayKey: string,
+): Row[] {
   const rows: Row[] = [];
-  let prevDay = dayStamp(Date.now(), tz);
+  let prevDay = todayKey;
   let breakN = 0;
   list.forEach((ep, i) => {
     const dayKey = dayStamp(ep.startTime, tz);
@@ -99,6 +104,8 @@ const Schedule = memo(function Schedule({
 }: Props) {
   const { timeZone } = useTimeZone();
   const [selected, setSelected] = useState<Episode | null>(null);
+  const [brokenThumb, setBrokenThumb] = useState<string | null>(null);
+  const todayKey = dayStamp(now ?? Date.now(), timeZone);
   const q = query.trim().toLowerCase();
   const list = useMemo(
     () =>
@@ -108,8 +115,8 @@ const Schedule = memo(function Schedule({
     [episodes, q],
   );
   const rows = useMemo(
-    () => buildRows(list, Boolean(q), timeZone),
-    [list, q, timeZone],
+    () => buildRows(list, Boolean(q), timeZone, todayKey),
+    [list, q, timeZone, todayKey],
   );
 
   const isOnAir = (ep: Episode) => {
@@ -127,6 +134,7 @@ const Schedule = memo(function Schedule({
 
   const selThumb = selected ? thumbFor(art, slug, selected) : "";
   const selCode = selected ? code(selected.seasonNumber, selected.episodeNumber) : "";
+  const selDayKey = selected ? dayStamp(selected.startTime, timeZone) : "";
   const selHasDesc =
     selected?.description && selected.description !== "No description available.";
 
@@ -145,7 +153,10 @@ const Schedule = memo(function Schedule({
             Schedule
           </h2>
           <p className="mt-2.5 font-mono text-[11px] tabular-nums text-muted-foreground">
-            {episodes.length} episodes &middot; next {hours}h
+            {q
+              ? `${list.length} of ${episodes.length} episodes`
+              : `${episodes.length} episodes`}{" "}
+            &middot; next {hours}h
           </p>
         </div>
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
@@ -284,10 +295,11 @@ const Schedule = memo(function Schedule({
                   key={`${ep.startTime}-${i}`}
                   onClick={() => open(ep)}
                   onKeyDown={(e) => onRowKey(e, ep)}
+                  role="button"
                   tabIndex={0}
                   aria-haspopup="dialog"
                   aria-label={`${ep.episodeName} details`}
-                  className="cursor-pointer hover:bg-transparent"
+                  className="cursor-pointer hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground/30"
                 >
                   <TableCell className="hidden py-3 align-top sm:table-cell">
                     <div className="font-mono text-[14px] font-medium tabular-nums leading-none">
@@ -347,11 +359,12 @@ const Schedule = memo(function Schedule({
           </DialogHeader>
           {selected && (
             <>
-              {selThumb ? (
+              {selThumb && brokenThumb !== selThumb ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={selThumb}
                   alt=""
+                  onError={() => setBrokenThumb(selThumb)}
                   className="aspect-video w-full border-b border-border object-cover"
                 />
               ) : (
@@ -389,6 +402,9 @@ const Schedule = memo(function Schedule({
                   {selected.episodeName}
                 </h3>
                 <p className="mt-2 font-mono text-xs tabular-nums text-muted-foreground">
+                  {selDayKey && selDayKey !== todayKey
+                    ? `${fmtDay(selected.startTime, timeZone)} · `
+                    : ""}
                   {fmtTime(selected.startTime, timeZone)} &ndash;{" "}
                   {fmtTime(
                     selected.startTime + selected.duration * 60000,
