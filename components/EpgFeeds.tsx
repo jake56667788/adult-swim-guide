@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,11 +37,11 @@ function FeedRow({
       }
     }
     if (ok) {
-      toast.success("Feed URL copied", { description: value });
+      toast.add({ title: "Feed URL copied", description: value, type: "success" });
       setCopied(true);
       setTimeout(() => setCopied(false), 1200);
     } else {
-      toast.error("Couldn't copy — select the URL manually");
+      toast.add({ title: "Couldn't copy — select the URL manually", type: "error" });
     }
   };
   return (
