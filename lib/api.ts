@@ -61,7 +61,9 @@ export async function fetchSchedule(
 }
 
 export async function refreshShow(slug: string): Promise<boolean> {
-  const r = await fetch(`/api/refresh?show=${encodeURIComponent(slug)}`);
+  const r = await fetch(`/api/refresh?show=${encodeURIComponent(slug)}`, {
+    method: "POST",
+  });
   if (!r.ok) throw new Error("failed to refresh");
   const d = await r.json();
   return Boolean(d.success);
