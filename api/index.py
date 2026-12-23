@@ -549,7 +549,7 @@ def format_episode(episode, slug):
     with data_lock:
         lookups = episode_lookups.get(slug, {})
         descs = episode_descriptions.get(slug, {})
-        if (season is None or ep_num is None) and norm_name in lookups:
+        if (not season or not ep_num) and norm_name in lookups:
             season, ep_num = lookups[norm_name]
         description = descs.get(norm_name, "No description available.")
 
@@ -658,6 +658,8 @@ def generate_epg_xml(slugs=None):
         for i, episode in enumerate(show_schedule):
             start_ms = episode.get("startTime") or 0
             duration_sec = episode.get("duration") or 0
+            if start_ms <= 0 or duration_sec <= 0:
+                continue
             # UTC-aware timestamp so the XMLTV output is correct on any host.
             start_dt = datetime.fromtimestamp(start_ms / 1000, tz=timezone.utc)
             end_dt = start_dt + timedelta(seconds=duration_sec)
@@ -720,7 +722,7 @@ def generate_epg_xml(slugs=None):
             season = _as_int(episode.get("seasonNumber"))
             ep_num = _as_int(episode.get("episodeNumber"))
 
-            if (season is None or ep_num is None) and norm_name in lookups:
+            if (not season or not ep_num) and norm_name in lookups:
                 season, ep_num = lookups[norm_name]
 
             if season and ep_num:
@@ -820,6 +822,16 @@ class handler(BaseHTTPRequestHandler):
             generate_epg_xml(slugs=slugs),
             edge_cache(ttl),
         )
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header(
+            "Access-Control-Allow-Headers",
+            "Content-Type, Authorization, X-Refresh-Secret",
+        )
+        self.end_headers()
 
     def do_GET(self):
         parsed_path = urlparse(self.path)
@@ -921,8 +933,9 @@ class handler(BaseHTTPRequestHandler):
                 return
 
             hours = 24
-            if "/" in path and path != "/api/schedule":
-                raw_hours = path.split("/")[-1]
+            sched_path = path.rstrip("/")
+            if "/" in sched_path and sched_path != "/api/schedule":
+                raw_hours = sched_path.split("/")[-1]
                 try:
                     hours = int(raw_hours)
                 except ValueError:
