@@ -1,6 +1,6 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useEffect, useState } from "react";
 import { ArrowUpRight, TvMinimal } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -49,10 +49,22 @@ const OnAir = memo(function OnAir({
   now,
 }: Props) {
   const { timeZone: tz } = useTimeZone();
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   if (error && !current) {
     return (
-      <section aria-label="On now" className="border-b border-border pb-10 pt-8">
+      <section
+        aria-label="On now"
+        className="min-h-[340px] border-b border-border pb-10 pt-8 lg:min-h-[380px]"
+      >
         <h1 className="flex items-center gap-3 font-semibold tracking-tight text-2xl leading-tight md:text-3xl">
           <TvMinimal className="size-6 text-muted-foreground" />
           Couldn&rsquo;t load this channel
@@ -71,14 +83,29 @@ const OnAir = memo(function OnAir({
 
   if (loading && !current) {
     return (
-      <section aria-label="On now" aria-busy="true" className="pb-10 pt-8">
-        <Skeleton className="h-3.5 w-48" />
-        <Skeleton className="mt-6 h-16 w-full max-w-2xl" />
-        <Skeleton className="mt-4 h-3 w-56" />
-        <Skeleton className="mt-8 h-3.5 w-full max-w-lg" />
-        <Skeleton className="mt-2 h-3.5 w-1/2" />
-        <Skeleton className="mt-10 h-[3px] w-full max-w-md" />
-        <Skeleton className="mt-3 h-2.5 w-40" />
+      <section
+        aria-label="On now"
+        aria-busy="true"
+        className="min-h-[340px] pb-10 pt-8 lg:min-h-[380px]"
+      >
+        <Skeleton className="h-12 w-full max-w-2xl sm:h-16" />
+        <Skeleton className="mt-5 h-3.5 w-56" />
+        <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_190px]">
+          <div className="min-w-0">
+            <Skeleton className="h-3.5 w-full max-w-lg" />
+            <Skeleton className="mt-2 h-3.5 w-2/3 max-w-md" />
+            <div className="mt-8 max-w-md">
+              <Skeleton className="h-[3px] w-full" />
+              <div className="mt-3 flex justify-between">
+                <Skeleton className="h-2.5 w-20" />
+                <Skeleton className="h-2.5 w-24" />
+              </div>
+            </div>
+            <Skeleton className="mt-8 h-[76px] w-full max-w-md rounded-lg" />
+            <Skeleton className="mt-8 h-10 w-28 rounded-md sm:h-8" />
+          </div>
+          <Skeleton className="hidden aspect-[2/3] w-full lg:block" />
+        </div>
       </section>
     );
   }
@@ -89,7 +116,10 @@ const OnAir = memo(function OnAir({
     const up = schedule.find((e) => e.startTime > (now ?? Date.now())) ?? null;
     const mins = up && now ? Math.ceil((up.startTime - now) / 60000) : null;
     return (
-      <section aria-label="On now" className="border-b border-border pb-10 pt-8">
+      <section
+        aria-label="On now"
+        className="min-h-[340px] border-b border-border pb-10 pt-8 lg:min-h-[380px]"
+      >
         <h1 className="font-semibold tracking-tight text-4xl leading-[1.05] md:text-5xl">
           On a break
         </h1>
@@ -130,7 +160,11 @@ const OnAir = memo(function OnAir({
   const thumb = upNext ? thumbFor(art, slug, upNext) : "";
 
   return (
-    <section aria-label="On now" aria-busy={loading} className="pb-10 pt-8">
+    <section
+      aria-label="On now"
+      aria-busy={loading}
+      className="min-h-[340px] pb-10 pt-8 lg:min-h-[380px]"
+    >
       <h1 className="font-semibold tracking-tight text-[clamp(2rem,7vw,4.75rem)] leading-[1.02] break-words text-balance">
         {np.episodeName}
       </h1>
@@ -206,7 +240,7 @@ const OnAir = memo(function OnAir({
             </p>
           </div>
         </div>
-        {poster && (
+        {poster && isDesktop && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={poster}
