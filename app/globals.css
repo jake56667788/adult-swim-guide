@@ -5,7 +5,7 @@
 
 /* [as] guide — clean EPG theme.
    Light by default, dark via the .dark class. Inter + JetBrains Mono,
-   hairline borders, one burnt-orange action colour, red reserved for live. */
+   hairline borders, neutral zinc actions and focus, red reserved for live. */
 
 :root {
   --radius: 0.5rem;
@@ -28,11 +28,11 @@
   --destructive-foreground: #ffffff;
   --border: #e4e4e7;
   --input: #e4e4e7;
-  --ring: #c2410c;
+  --ring: #71717a;
 
-  /* Burnt orange — buttons and focus. */
-  --brand: #c2410c;
-  --brand-hover: #9a3412;
+  /* Neutral zinc — buttons and focus. */
+  --brand: #52525b;
+  --brand-hover: #3f3f46;
   --brand-foreground: #ffffff;
   /* Live signal — on-air states only. */
   --live: #dc2626;
@@ -44,7 +44,7 @@
   --sidebar-accent: #ffffff;
   --sidebar-accent-foreground: #111113;
   --sidebar-border: #e4e4e7;
-  --sidebar-ring: #c2410c;
+  --sidebar-ring: #71717a;
 
   color-scheme: light;
 }
@@ -68,10 +68,10 @@
   --destructive-foreground: #09090b;
   --border: #27272a;
   --input: #27272a;
-  --ring: #ea580c;
+  --ring: #a1a1aa;
 
-  --brand: #c2410c;
-  --brand-hover: #ea580c;
+  --brand: #71717a;
+  --brand-hover: #a1a1aa;
   --live: #f87171;
 
   --sidebar: #111114;
@@ -81,7 +81,7 @@
   --sidebar-accent: #16161a;
   --sidebar-accent-foreground: #fafafa;
   --sidebar-border: #27272a;
-  --sidebar-ring: #ea580c;
+  --sidebar-ring: #a1a1aa;
 
   color-scheme: dark;
 }
