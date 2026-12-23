@@ -7,7 +7,8 @@ export type ArtMap = Record<string, ArtEntry | undefined>;
 export const norm = (s?: string | null) =>
   String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 
-const inflight: Record<string, Promise<void> | undefined> = {};
+const cache: ArtMap = {};
+const inflight: Record<string, Promise<ArtEntry | undefined> | undefined> = {};
 
 const httpsUrl = (u: unknown) =>
   typeof u === "string" ? u.replace(/^http:/, "https:") : "";
@@ -16,12 +17,25 @@ const httpsUrl = (u: unknown) =>
 export function loadArt(slug: string, store: ArtMap): Promise<void> {
   const m = CHANNEL_META[slug];
   if (!m?.tv) return Promise.resolve();
-  // Already loaded: nothing to do.
-  if (store[slug]) return Promise.resolve();
-  // Already loading: hand back the same promise so the caller updates after it finishes.
-  if (inflight[slug]) return inflight[slug] as Promise<void>;
 
-  const p = (async () => {
+  // Already loaded in this caller's store: nothing to do.
+  if (store[slug]) return Promise.resolve();
+
+  // Already cached at module level (e.g. across `/` -> `/[slug]` remounts): copy immediately.
+  if (cache[slug]) {
+    store[slug] = cache[slug];
+    return Promise.resolve();
+  }
+
+  // Already loading: copy the resolved entry into THIS caller's store when it finishes.
+  const existing = inflight[slug];
+  if (existing) {
+    return existing.then((entry) => {
+      if (entry) store[slug] = entry;
+    });
+  }
+
+  const p: Promise<ArtEntry | undefined> = (async () => {
     try {
       const res = await fetch(
         `https://api.tvmaze.com/shows/${m.tv}?embed=episodes`,
@@ -41,15 +55,18 @@ export function loadArt(slug: string, store: ArtMap): Promise<void> {
         }
       }
       // Only a successful load is stored, so a failed one is retried on the next call.
+      cache[slug] = entry;
       store[slug] = entry;
+      return entry;
     } catch {
       /* artwork is optional; the next call will try again */
+      return undefined;
     } finally {
       inflight[slug] = undefined;
     }
   })();
   inflight[slug] = p;
-  return p;
+  return p.then(() => undefined);
 }
 
 export function artPoster(store: ArtMap, slug: string) {
