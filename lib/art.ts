@@ -1,7 +1,11 @@
 import { CHANNEL_META } from "./meta";
 import type { Episode } from "./api";
 
-export type ArtEntry = { poster: string; eps: Record<string, string> };
+export type ArtEntry = {
+  poster: string;
+  eps: Record<string, string>;
+  epsFull: Record<string, string>;
+};
 export type ArtMap = Record<string, ArtEntry | undefined>;
 
 export const norm = (s?: string | null) =>
@@ -45,13 +49,13 @@ export function loadArt(slug: string, store: ArtMap): Promise<void> {
       const eps = Array.isArray(info?._embedded?.episodes)
         ? info._embedded.episodes
         : [];
-      const entry: ArtEntry = { poster: "", eps: {} };
+      const entry: ArtEntry = { poster: "", eps: {}, epsFull: {} };
       entry.poster = httpsUrl(info?.image?.original || info?.image?.medium);
       for (const e of eps) {
         if (e?.name && e?.image) {
-          entry.eps[norm(e.name)] = httpsUrl(
-            e.image.original || e.image.medium,
-          );
+          const key = norm(e.name);
+          entry.eps[key] = httpsUrl(e.image.medium || e.image.original);
+          entry.epsFull[key] = httpsUrl(e.image.original || e.image.medium);
         }
       }
       // Only a successful load is stored, so a failed one is retried on the next call.
@@ -75,4 +79,9 @@ export function artPoster(store: ArtMap, slug: string) {
 
 export function thumbFor(store: ArtMap, slug: string, ep: Episode) {
   return store[slug]?.eps[norm(ep.episodeName)] ?? "";
+}
+
+export function thumbFullFor(store: ArtMap, slug: string, ep: Episode) {
+  const key = norm(ep.episodeName);
+  return store[slug]?.epsFull[key] ?? store[slug]?.eps[key] ?? "";
 }
