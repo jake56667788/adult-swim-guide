@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { fetchCurrent, fetchSchedule, fetchShows, refreshShow } from "@/lib/api";
 import type { CurrentResponse, ScheduleResponse, Show } from "@/lib/api";
 import { loadArt, type ArtMap } from "@/lib/art";
@@ -276,15 +276,15 @@ export default function GuideApp({
       if (slugRef.current !== s) return;
       if (ok) {
         setRefreshState("done");
-        toast.success("Schedule refreshed");
+        toast.add({ title: "Schedule refreshed", type: "success" });
       } else {
         setRefreshState("failed");
-        toast.error("Couldn't refresh — try again");
+        toast.add({ title: "Couldn't refresh — try again", type: "error" });
       }
     } catch {
       if (slugRef.current !== s) return;
       setRefreshState("failed");
-      toast.error("Couldn't refresh — try again");
+      toast.add({ title: "Couldn't refresh — try again", type: "error" });
     }
     setTimeout(() => setRefreshState("idle"), 1500);
   }, [loadCurrent, loadSchedule]);
