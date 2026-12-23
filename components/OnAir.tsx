@@ -217,7 +217,13 @@ const OnAir = memo(function OnAir({
           {upNext && (
             <div className="mt-8 flex max-w-md min-w-0 items-center gap-3 rounded-lg border border-border bg-card p-3 sm:gap-4">
               {thumb ? (
-                <Thumb src={thumb} className="aspect-video w-20 shrink-0 rounded-md sm:w-28" />
+                <Thumb
+                  src={thumb}
+                  eager
+                  width={250}
+                  height={140}
+                  className="aspect-video w-20 shrink-0 rounded-md sm:w-28"
+                />
               ) : null}
               <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">

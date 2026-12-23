@@ -10,6 +10,9 @@ import type { NextConfig } from "next";
 const API_ORIGIN = process.env.API_PROXY_ORIGIN ?? "";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    optimizePackageImports: ["lucide-react"],
+  },
   async rewrites() {
     return {
       beforeFiles: [
