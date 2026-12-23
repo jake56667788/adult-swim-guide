@@ -1,13 +1,14 @@
 "use client";
 
-import { memo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, CircleHelp, Github, Menu, Rss, RotateCw, X } from "lucide-react";
+import { Check, CircleHelp, Github, Menu, Rss, RotateCw, Star, X } from "lucide-react";
 import { toast } from "@/components/ui/toast";
 
 import type { Show } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
   SheetContent,
@@ -21,6 +22,8 @@ export type RefreshState = "idle" | "busy" | "done" | "failed";
 
 export type SidebarPage = "faq" | "feeds";
 
+const PINNED_STORAGE_KEY = "as-guide-pinned-channels";
+
 type Props = {
   shows: Show[];
   // Channel being viewed. Empty on the FAQ and feeds pages.
@@ -30,7 +33,6 @@ type Props = {
   refreshState?: RefreshState;
   onRefresh?: () => void;
 };
-
 
 function CopyXmltv({ slug }: { slug: string }) {
   const [copied, setCopied] = useState(false);
@@ -57,15 +59,82 @@ function CopyXmltv({ slug }: { slug: string }) {
   );
 }
 
+function ChannelRow({
+  show,
+  active,
+  pinned,
+  tabIndex,
+  controlsId,
+  onSelect,
+  onTogglePin,
+}: {
+  show: Show;
+  active: boolean;
+  pinned: boolean;
+  tabIndex: number;
+  controlsId?: string;
+  onSelect: (slug: string) => void;
+  onTogglePin: (slug: string) => void;
+}) {
+  return (
+    <div
+      className={cn(
+        "group flex items-center gap-0.5 rounded-md transition-colors",
+        active
+          ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+          : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+      )}
+    >
+      <button
+        id={`tab-${show.slug}`}
+        type="button"
+        role="tab"
+        aria-selected={active}
+        aria-controls={controlsId}
+        tabIndex={tabIndex}
+        onClick={() => onSelect(show.slug)}
+        className="min-w-0 flex-1 truncate rounded-md px-3 py-2 text-left text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        {show.name}
+      </button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label={pinned ? `Unpin ${show.name}` : `Pin ${show.name}`}
+        aria-pressed={pinned}
+        onClick={() => onTogglePin(show.slug)}
+        className={cn(
+          "mr-1 size-7 shrink-0 rounded-md transition-opacity",
+          pinned
+            ? "text-foreground opacity-100 hover:bg-transparent hover:text-foreground"
+            : "text-muted-foreground/60 hover:bg-transparent hover:text-foreground lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100",
+        )}
+      >
+        <Star
+          className={cn("size-3.5", pinned && "fill-current")}
+          aria-hidden="true"
+        />
+      </Button>
+    </div>
+  );
+}
+
 function SidebarBody({
   shows,
   slug,
   page,
+  pinned,
+  onTogglePin,
   onSelect,
   onNavigate,
   refreshState = "idle",
   onRefresh,
-}: Props & { onNavigate?: () => void }) {
+}: Props & {
+  pinned: string[];
+  onTogglePin: (slug: string) => void;
+  onNavigate?: () => void;
+}) {
   const listRef = useRef<HTMLDivElement>(null);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -87,6 +156,12 @@ function SidebarBody({
     tabs[j].tabIndex = 0;
     tabs[j].focus();
   };
+
+  const pinnedSet = new Set(pinned);
+  const pinnedShows = shows.filter((s) => pinnedSet.has(s.slug));
+  const otherShows = shows.filter((s) => !pinnedSet.has(s.slug));
+  const orderedShows = [...pinnedShows, ...otherShows];
+  const firstTabSlug = orderedShows[0]?.slug;
 
   const refreshLabel =
     refreshState === "busy"
@@ -116,31 +191,55 @@ function SidebarBody({
           aria-label="Channel"
           aria-orientation="vertical"
           onKeyDown={onKeyDown}
-          className="flex flex-col gap-0.5 px-3 pb-3"
+          className="flex flex-col px-3 pb-3"
         >
-          {shows.map((s, i) => {
-            const on = s.slug === slug;
-            return (
-              <button
-                key={s.slug}
-                id={`tab-${s.slug}`}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                aria-controls={page ? undefined : "panel"}
-                tabIndex={on || (!slug && i === 0) ? 0 : -1}
-                onClick={() => onSelect(s.slug)}
-                className={cn(
-                  "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                  on
-                    ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                    : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
-                )}
-              >
-                <span className="min-w-0 truncate">{s.name}</span>
-              </button>
-            );
-          })}
+          {pinnedShows.length > 0 && (
+            <>
+              <p className="px-3 pb-1 text-[11px] font-medium text-muted-foreground">
+                Pinned
+              </p>
+              <div className="flex flex-col gap-0.5">
+                {pinnedShows.map((s) => {
+                  const on = s.slug === slug;
+                  return (
+                    <ChannelRow
+                      key={s.slug}
+                      show={s}
+                      active={on}
+                      pinned
+                      tabIndex={on || (!slug && s.slug === firstTabSlug) ? 0 : -1}
+                      controlsId={page ? undefined : "panel"}
+                      onSelect={onSelect}
+                      onTogglePin={onTogglePin}
+                    />
+                  );
+                })}
+              </div>
+              <Separator className="my-2" />
+              {otherShows.length > 0 && (
+                <p className="px-3 pb-1 text-[11px] font-medium text-muted-foreground">
+                  Channels
+                </p>
+              )}
+            </>
+          )}
+          <div className="flex flex-col gap-0.5">
+            {otherShows.map((s) => {
+              const on = s.slug === slug;
+              return (
+                <ChannelRow
+                  key={s.slug}
+                  show={s}
+                  active={on}
+                  pinned={false}
+                  tabIndex={on || (!slug && s.slug === firstTabSlug) ? 0 : -1}
+                  controlsId={page ? undefined : "panel"}
+                  onSelect={onSelect}
+                  onTogglePin={onTogglePin}
+                />
+              );
+            })}
+          </div>
         </div>
       </ScrollArea>
 
@@ -213,6 +312,31 @@ function SidebarBody({
 
 const AppSidebar = memo(function AppSidebar(props: Props) {
   const [open, setOpen] = useState(false);
+  const [pinned, setPinned] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(PINNED_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        setPinned(parsed.filter((item): item is string => typeof item === "string"));
+      }
+    } catch {}
+  }, []);
+
+  const togglePin = useCallback((channelSlug: string) => {
+    setPinned((prev) => {
+      const next = prev.includes(channelSlug)
+        ? prev.filter((item) => item !== channelSlug)
+        : [...prev, channelSlug];
+      try {
+        localStorage.setItem(PINNED_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
   const current =
     props.page === "faq"
       ? "FAQ"
@@ -227,7 +351,7 @@ const AppSidebar = memo(function AppSidebar(props: Props) {
         aria-label="Channels"
         className="sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:block"
       >
-        <SidebarBody {...props} />
+        <SidebarBody {...props} pinned={pinned} onTogglePin={togglePin} />
       </aside>
 
       {/* Mobile: slim bar that opens the same sidebar as a drawer */}
@@ -255,6 +379,8 @@ const AppSidebar = memo(function AppSidebar(props: Props) {
             </SheetDescription>
             <SidebarBody
               {...props}
+              pinned={pinned}
+              onTogglePin={togglePin}
               onNavigate={() => setOpen(false)}
               onSelect={(s) => {
                 props.onSelect(s);
