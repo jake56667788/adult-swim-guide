@@ -238,7 +238,17 @@ const AppSidebar = memo(function AppSidebar(props: Props) {
               <Menu />
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" aria-describedby="drawer-desc">
+          <SheetContent
+            side="left"
+            aria-describedby="drawer-desc"
+            onInteractOutside={(e) => {
+              if (
+                (e.target as HTMLElement | null)?.closest('[data-slot="toast"]')
+              ) {
+                e.preventDefault();
+              }
+            }}
+          >
             <SheetTitle className="sr-only">Channels</SheetTitle>
             <SheetDescription id="drawer-desc" className="sr-only">
               Pick a channel, copy the XMLTV guide, or refresh the schedule.
