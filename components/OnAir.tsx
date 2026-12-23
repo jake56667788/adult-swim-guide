@@ -63,7 +63,7 @@ const OnAir = memo(function OnAir({
     return (
       <section
         aria-label="On now"
-        className="min-h-[340px] border-b border-border pb-10 pt-8 lg:min-h-[380px]"
+        className="min-h-[340px] border-b border-border pb-10 pt-8 lg:min-h-[420px]"
       >
         <h1 className="flex items-center gap-3 font-semibold tracking-tight text-2xl leading-tight md:text-3xl">
           <TvMinimal className="size-6 text-muted-foreground" />
@@ -86,7 +86,7 @@ const OnAir = memo(function OnAir({
       <section
         aria-label="On now"
         aria-busy="true"
-        className="min-h-[340px] pb-10 pt-8 lg:min-h-[380px]"
+        className="min-h-[340px] pb-10 pt-8 lg:min-h-[420px]"
       >
         <Skeleton className="h-12 w-full max-w-2xl sm:h-16" />
         <Skeleton className="mt-5 h-3.5 w-56" />
@@ -118,7 +118,7 @@ const OnAir = memo(function OnAir({
     return (
       <section
         aria-label="On now"
-        className="min-h-[340px] border-b border-border pb-10 pt-8 lg:min-h-[380px]"
+        className="min-h-[340px] border-b border-border pb-10 pt-8 lg:min-h-[420px]"
       >
         <h1 className="font-semibold tracking-tight text-4xl leading-[1.05] md:text-5xl">
           On a break
@@ -163,7 +163,7 @@ const OnAir = memo(function OnAir({
     <section
       aria-label="On now"
       aria-busy={loading}
-      className="min-h-[340px] pb-10 pt-8 lg:min-h-[380px]"
+      className="min-h-[340px] pb-10 pt-8 lg:min-h-[420px]"
     >
       <h1 className="font-semibold tracking-tight text-[clamp(2rem,7vw,4.75rem)] leading-[1.02] break-words text-balance">
         {np.episodeName}
