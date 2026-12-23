@@ -3,7 +3,7 @@
 import { memo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, CircleHelp, Github, Menu, Rss, RotateCw, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 
 import type { Show } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -38,11 +38,11 @@ function CopyXmltv({ slug }: { slug: string }) {
     const url = `${location.origin}${slug ? `/epg/${slug}.xml` : "/epg.xml"}`;
     try {
       await navigator.clipboard.writeText(url);
-      toast.success("XMLTV URL copied", { description: url });
+      toast.add({ title: "XMLTV URL copied", description: url, type: "success" });
       setCopied(true);
       setTimeout(() => setCopied(false), 1200);
     } catch {
-      toast.error("Couldn\u2019t copy \u2014 open /epg.xml and copy the address");
+      toast.add({ title: "Couldn\u2019t copy \u2014 open /epg.xml and copy the address", type: "error" });
     }
   };
   return (
