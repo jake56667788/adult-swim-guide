@@ -48,7 +48,7 @@ function FeedRow({
     <div>
       <label
         htmlFor={id}
-        className="font-mono text-[10px] font-medium text-muted-foreground/70 "
+        className="font-mono text-xs font-medium text-muted-foreground"
       >
         {label}
       </label>
@@ -99,24 +99,29 @@ export default function EpgFeeds() {
         the all-channels feed for a full lineup, or a single channel&rsquo;s feed
         for just that stream.
       </p>
-      <div className="mt-6 max-w-2xl">
+      <div className="mt-6 max-w-3xl">
         <FeedRow
           id="epg-all"
           label="All channels"
           value={origin ? `${origin}/epg.xml` : ""}
         />
       </div>
-      <ul className="mt-8 grid max-w-2xl gap-5">
-        {FALLBACK_SHOWS.map((s, i) => (
-          <li key={s.slug}>
-            <FeedRow
-              id={`epg-${s.slug}`}
-              label={`${chNum(i)}  ${s.name}`}
-              value={origin ? `${origin}/epg/${s.slug}.xml` : ""}
-            />
-          </li>
-        ))}
-      </ul>
+      <div className="mt-8 max-w-3xl border-t border-border pt-6">
+        <h2 className="mb-4 text-xs font-medium text-muted-foreground">
+          Single-channel feeds
+        </h2>
+        <ul className="grid gap-5">
+          {FALLBACK_SHOWS.map((s, i) => (
+            <li key={s.slug}>
+              <FeedRow
+                id={`epg-${s.slug}`}
+                label={`${chNum(i)}  ${s.name}`}
+                value={origin ? `${origin}/epg/${s.slug}.xml` : ""}
+              />
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
