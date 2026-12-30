@@ -10,6 +10,7 @@ import { Thumb } from "./Thumb";
 import type { ArtMap } from "@/lib/art";
 import { artPoster, thumbFor } from "@/lib/art";
 import type { CurrentResponse, Episode } from "@/lib/api";
+import { formatTitle } from "@/lib/meta";
 import { useTimeZone } from "@/lib/tz";
 import { cn, code, fmtTime, https, minsWord } from "@/lib/utils";
 
@@ -130,7 +131,7 @@ const OnAir = memo(function OnAir({
               {fmtTime(up.startTime, tz)}
             </span>{" "}
             with{" "}
-            <span className="font-medium text-foreground">{up.episodeName}</span>
+            <span className="font-medium text-foreground">{formatTitle(up.episodeName)}</span>
             {mins !== null && mins > 0 && <> (in {minsWord(mins)})</>}
           </p>
         ) : (
@@ -166,7 +167,7 @@ const OnAir = memo(function OnAir({
       className="min-h-[340px] pb-10 pt-8 lg:min-h-[420px]"
     >
       <h1 className="font-semibold tracking-tight text-[clamp(2rem,7vw,4.75rem)] leading-[1.02] break-words text-balance">
-        {np.episodeName}
+        {formatTitle(np.episodeName)}
       </h1>
 
       <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs tabular-nums text-muted-foreground">
@@ -233,7 +234,7 @@ const OnAir = memo(function OnAir({
                   </span>
                 </p>
                 <p className="mt-1 text-sm font-medium leading-snug text-balance">
-                  {upNext.episodeName}
+                  {formatTitle(upNext.episodeName)}
                 </p>
               </div>
             </div>
