@@ -7,6 +7,8 @@ const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 const FETCH_TIMEOUT_MS = 5000;
 const MAX_EPISODES = 200;
 const MAX_SEASONS = 20;
+const MAX_CONCURRENCY = 5;
+const EDGE_CACHE_HEADER = "public, s-maxage=3600, stale-while-revalidate=86400";
 
 type EpisodeQuery = {
   name: string;
@@ -65,6 +67,35 @@ function normTitleVariants(s?: string | null): string[] {
   const stripped = norm(stripArticle(raw));
   if (!full) return [];
   return stripped && stripped !== full ? [full, stripped] : [full];
+}
+
+// Skip short single-word titles on /search/movie unless they include the show name,
+// to avoid matching unrelated movies (e.g. "Home", "Pilot").
+function isSafeMovieQuery(title: string, showTitle: string): boolean {
+  const cleaned = stripArticle(title);
+  if (!cleaned) return false;
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return true;
+  const showNorm = norm(showTitle);
+  return Boolean(showNorm && norm(cleaned).includes(showNorm));
+}
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.min(limit, items.length);
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (nextIndex < items.length) {
+      const i = nextIndex++;
+      results[i] = await fn(items[i]);
+    }
+  });
+  await Promise.all(workers);
+  return results;
 }
 
 // Allowlist built from the repo's known channels so arbitrary titles can't burn TMDB quota.
@@ -256,8 +287,11 @@ function findByTitleVariants(
 
 async function resolveMovieBackdrop(
   title: string,
+  showTitle: string,
   apiKey: string,
 ): Promise<string> {
+  if (!isSafeMovieQuery(title, showTitle)) return "";
+
   const cleanQuery = stripArticle(title);
   const queryKey = norm(cleanQuery || title);
   if (!queryKey) return "";
@@ -379,11 +413,13 @@ export async function POST(req: NextRequest) {
       const loadSeasons = async (nums: number[]) => {
         const toFetch = nums.filter((n) => !seasonIndices.has(n));
         if (!toFetch.length) return;
-        const results = await Promise.all(
-          toFetch.map(async (n) => ({
+        const results = await mapWithConcurrency(
+          toFetch,
+          MAX_CONCURRENCY,
+          async (n) => ({
             n,
             idx: await fetchSeasonIndex(tvId, n, apiKey),
-          })),
+          }),
         );
         for (const { n, idx } of results) {
           if (idx) seasonIndices.set(n, idx);
@@ -453,19 +489,20 @@ export async function POST(req: NextRequest) {
 
     // Fallback for unresolved specials: search TMDB movies and return native 16:9 backdrop_path only.
     if (unresolved.length > 0) {
-      await Promise.all(
-        unresolved.map(async (ep) => {
-          const outKey = clientKey(ep.name);
-          if (!outKey || stills[outKey]) return;
-          const backdrop = await resolveMovieBackdrop(ep.name, apiKey);
-          if (backdrop) {
-            stills[outKey] = backdrop;
-          }
-        }),
-      );
+      await mapWithConcurrency(unresolved, MAX_CONCURRENCY, async (ep) => {
+        const outKey = clientKey(ep.name);
+        if (!outKey || stills[outKey]) return;
+        const backdrop = await resolveMovieBackdrop(ep.name, showTitle, apiKey);
+        if (backdrop) {
+          stills[outKey] = backdrop;
+        }
+      });
     }
 
-    return NextResponse.json({ stills });
+    return NextResponse.json(
+      { stills },
+      { headers: { "Cache-Control": EDGE_CACHE_HEADER } },
+    );
   } catch {
     return NextResponse.json({ stills: {} });
   }
