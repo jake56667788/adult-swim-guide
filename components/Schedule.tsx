@@ -31,7 +31,6 @@ import {
 import { Thumb } from "./Thumb";
 import type { ArtMap } from "@/lib/art";
 import { thumbFor, thumbFullFor } from "@/lib/art";
-import { CHANNEL_META } from "@/lib/meta";
 import type { Episode } from "@/lib/api";
 import { BREAKS } from "@/lib/quotes";
 import { useTimeZone } from "@/lib/tz";
@@ -298,7 +297,7 @@ const Schedule = memo(function Schedule({
               const { ep } = row;
               const t = timeParts(ep.startTime, timeZone);
               const c = code(ep.seasonNumber, ep.episodeNumber);
-              const img = thumbFor(art, slug, ep);
+              const img = thumbFor(art, slug, ep)?.trim();
               const on = isOnAir(ep);
               return (
                 <TableRow
@@ -325,11 +324,6 @@ const Schedule = memo(function Schedule({
                         <Thumb
                           src={img}
                           className="aspect-video w-24 shrink-0 sm:w-20"
-                        />
-                      ) : CHANNEL_META[slug]?.tv ? (
-                        <span
-                          aria-hidden="true"
-                          className="aspect-video w-24 shrink-0 rounded-md bg-muted/30 sm:w-20"
                         />
                       ) : null}
                       <div className="min-w-0 flex-1">

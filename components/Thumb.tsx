@@ -1,4 +1,6 @@
-import { memo } from "react";
+"use client";
+
+import { memo, useState } from "react";
 import { cn } from "@/lib/utils";
 
 // 16:9 episode artwork — only renders when src exists
@@ -15,7 +17,10 @@ export const Thumb = memo(function Thumb({
   width?: number;
   height?: number;
 }) {
-  if (!src) return null;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const cleanSrc = src?.trim() ?? "";
+
+  if (!cleanSrc || failedSrc === cleanSrc) return null;
 
   return (
     <span
@@ -26,12 +31,13 @@ export const Thumb = memo(function Thumb({
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={src}
+        src={cleanSrc}
         alt=""
         width={width}
         height={height}
         loading={eager ? "eager" : "lazy"}
         decoding="async"
+        onError={() => setFailedSrc(cleanSrc)}
         className="absolute inset-0 h-full w-full object-cover"
       />
     </span>
