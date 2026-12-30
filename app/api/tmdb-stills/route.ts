@@ -35,9 +35,18 @@ const seasonNumsCache = new Map<number, CacheEntry<number[]>>();
 const seasonIndexCache = new Map<string, CacheEntry<SeasonIndex | null>>();
 const movieBackdropCache = new Map<string, CacheEntry<string>>();
 
+// Matches lib/art.ts norm() so response keys align with client lookups.
+function clientKey(s?: string | null): string {
+  return String(s || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "");
+}
+
+// Treats "&" and "and" equivalently during TMDB title matching.
 function norm(s?: string | null): string {
   return String(s || "")
     .toLowerCase()
+    .replace(/&/g, "and")
     .replace(/[^a-z0-9]+/g, "");
 }
 
@@ -409,7 +418,7 @@ export async function POST(req: NextRequest) {
       for (const ep of episodes) {
         const hit = matchInMap(ep);
         if (hit) {
-          stills[norm(ep.name)] = hit;
+          stills[clientKey(ep.name)] = hit;
         } else {
           pendingAfterPrimary.push(ep);
         }
@@ -421,8 +430,8 @@ export async function POST(req: NextRequest) {
         await loadSeasons(remaining);
 
         for (const ep of pendingAfterPrimary) {
-          const key = norm(ep.name);
-          if (!key) continue;
+          const outKey = clientKey(ep.name);
+          if (!outKey) continue;
           let found = "";
           for (const idx of seasonIndices.values()) {
             const hit = findByTitleVariants(idx, ep.name);
@@ -432,7 +441,7 @@ export async function POST(req: NextRequest) {
             }
           }
           if (found) {
-            stills[key] = found;
+            stills[outKey] = found;
           } else {
             unresolved.push(ep);
           }
@@ -446,11 +455,11 @@ export async function POST(req: NextRequest) {
     if (unresolved.length > 0) {
       await Promise.all(
         unresolved.map(async (ep) => {
-          const key = norm(ep.name);
-          if (!key || stills[key]) return;
+          const outKey = clientKey(ep.name);
+          if (!outKey || stills[outKey]) return;
           const backdrop = await resolveMovieBackdrop(ep.name, apiKey);
           if (backdrop) {
-            stills[key] = backdrop;
+            stills[outKey] = backdrop;
           }
         }),
       );
