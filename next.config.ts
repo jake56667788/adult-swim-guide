@@ -20,7 +20,10 @@ const nextConfig: NextConfig = {
           source: "/api/:name/:arg",
           destination: `${API_ORIGIN}/api?__p=/api/:name/:arg`,
         },
-        { source: "/api/:name", destination: `${API_ORIGIN}/api?__p=/api/:name` },
+        {
+          source: "/api/:name((?!tmdb-stills$)[^/]+)",
+          destination: `${API_ORIGIN}/api?__p=/api/:name`,
+        },
         { source: "/epg.xml", destination: `${API_ORIGIN}/api?__p=/epg.xml` },
         {
           source: "/epg/:slug.xml",

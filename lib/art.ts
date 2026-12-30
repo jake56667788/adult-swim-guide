@@ -5,6 +5,7 @@ export type ArtEntry = {
   poster: string;
   eps: Record<string, string>;
   epsFull: Record<string, string>;
+  tmdbEps?: Record<string, string>;
 };
 export type ArtMap = Record<string, ArtEntry | undefined>;
 
@@ -13,6 +14,8 @@ export const norm = (s?: string | null) =>
 
 const cache: ArtMap = {};
 const inflight: Record<string, Promise<ArtEntry | undefined> | undefined> = {};
+const tmdbQueried: Record<string, Set<string> | undefined> = {};
+const tmdbInflight: Record<string, Promise<boolean> | undefined> = {};
 
 const httpsUrl = (u: unknown) =>
   typeof u === "string" ? u.replace(/^http:/, "https:") : "";
@@ -73,15 +76,113 @@ export function loadArt(slug: string, store: ArtMap): Promise<void> {
   return p.then(() => undefined);
 }
 
+/**
+ * Server-side TMDB fallback for episodes missing TVMaze stills.
+ * Queries POST /api/tmdb-stills so TMDB_API_KEY stays strictly server-side.
+ */
+export function loadTmdbFallbacks(
+  slug: string,
+  showTitle: string,
+  episodes: Episode[],
+  store: ArtMap,
+): Promise<boolean> {
+  if (!slug || !showTitle || !episodes.length) return Promise.resolve(false);
+  if (tmdbInflight[slug]) return tmdbInflight[slug] as Promise<boolean>;
+
+  const baseEntry = store[slug] ?? cache[slug];
+  const queried = (tmdbQueried[slug] ??= new Set<string>());
+
+  const missingMap = new Map<
+    string,
+    { name: string; season: number | null; episode: number | null }
+  >();
+  for (const ep of episodes) {
+    const name = ep?.episodeName?.trim();
+    if (!name) continue;
+    const key = norm(name);
+    if (!key) continue;
+    if (baseEntry?.eps[key] || baseEntry?.tmdbEps?.[key] || queried.has(key)) {
+      continue;
+    }
+    if (!missingMap.has(key)) {
+      missingMap.set(key, {
+        name,
+        season:
+          typeof ep.seasonNumber === "number" ? ep.seasonNumber : null,
+        episode:
+          typeof ep.episodeNumber === "number" ? ep.episodeNumber : null,
+      });
+    }
+  }
+
+  if (!missingMap.size) return Promise.resolve(false);
+
+  const keys = Array.from(missingMap.keys());
+  for (const k of keys) queried.add(k);
+
+  const p = (async () => {
+    try {
+      const res = await fetch("/api/tmdb-stills", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          showTitle,
+          episodes: Array.from(missingMap.values()),
+        }),
+      });
+      if (!res.ok) throw new Error(`tmdb-stills ${res.status}`);
+      const data = (await res.json()) as { stills?: Record<string, string> };
+      const stills = data?.stills;
+      if (!stills || typeof stills !== "object") return false;
+
+      let added = false;
+      const entry: ArtEntry = store[slug] ??
+        cache[slug] ?? { poster: "", eps: {}, epsFull: {} };
+      const nextTmdb: Record<string, string> = { ...(entry.tmdbEps ?? {}) };
+
+      for (const [k, url] of Object.entries(stills)) {
+        if (typeof url === "string" && url.startsWith("https://")) {
+          if (!nextTmdb[k]) {
+            nextTmdb[k] = url;
+            added = true;
+          }
+        }
+      }
+
+      if (added) {
+        const updated: ArtEntry = { ...entry, tmdbEps: nextTmdb };
+        cache[slug] = updated;
+        store[slug] = updated;
+      }
+      return added;
+    } catch {
+      // Allow retry on a subsequent poll if the request itself failed.
+      for (const k of keys) queried.delete(k);
+      return false;
+    } finally {
+      tmdbInflight[slug] = undefined;
+    }
+  })();
+
+  tmdbInflight[slug] = p;
+  return p;
+}
+
 export function artPoster(store: ArtMap, slug: string) {
   return store[slug]?.poster ?? "";
 }
 
 export function thumbFor(store: ArtMap, slug: string, ep: Episode) {
-  return store[slug]?.eps[norm(ep.episodeName)] ?? "";
+  const key = norm(ep.episodeName);
+  return store[slug]?.eps[key] ?? store[slug]?.tmdbEps?.[key] ?? "";
 }
 
 export function thumbFullFor(store: ArtMap, slug: string, ep: Episode) {
   const key = norm(ep.episodeName);
-  return store[slug]?.epsFull[key] ?? store[slug]?.eps[key] ?? "";
+  return (
+    store[slug]?.epsFull[key] ??
+    store[slug]?.eps[key] ??
+    store[slug]?.tmdbEps?.[key] ??
+    ""
+  );
 }
