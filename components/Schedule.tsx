@@ -32,6 +32,7 @@ import { Thumb } from "./Thumb";
 import type { ArtMap } from "@/lib/art";
 import { thumbFor, thumbFullFor } from "@/lib/art";
 import type { Episode } from "@/lib/api";
+import { formatTitle } from "@/lib/meta";
 import { BREAKS } from "@/lib/quotes";
 import { useTimeZone } from "@/lib/tz";
 import { cn, code, dayStamp, fmtDate, fmtDay, fmtTime, timeParts } from "@/lib/utils";
@@ -307,7 +308,7 @@ const Schedule = memo(function Schedule({
                   role="button"
                   tabIndex={0}
                   aria-haspopup="dialog"
-                  aria-label={`${ep.episodeName} details`}
+                  aria-label={`${formatTitle(ep.episodeName)} details`}
                   className="cursor-pointer hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground/30"
                 >
                   <TableCell className="hidden py-3 align-top sm:table-cell">
@@ -332,7 +333,7 @@ const Schedule = memo(function Schedule({
                           {c ? ` \u00b7 ${c}` : ""}
                         </p>
                         <p className="mt-1 text-sm font-medium leading-snug text-balance sm:mt-0">
-                          {ep.episodeName}
+                          {formatTitle(ep.episodeName)}
                         </p>
                         {on && (
                           <span className="mt-1.5 inline-flex items-center gap-1.5 font-mono text-[10px] font-medium text-foreground">
@@ -363,7 +364,7 @@ const Schedule = memo(function Schedule({
       <Dialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
         <DialogContent className="max-h-[85dvh] gap-0 overflow-y-auto border-border bg-background p-0 sm:max-w-md">
           <DialogHeader className="sr-only">
-            <DialogTitle>{selected?.episodeName}</DialogTitle>
+            <DialogTitle>{selected ? formatTitle(selected.episodeName) : ""}</DialogTitle>
             <DialogDescription>Episode details</DialogDescription>
           </DialogHeader>
           {selected && (
@@ -408,7 +409,7 @@ const Schedule = memo(function Schedule({
                   )}
                 </div>
                 <h3 className="mt-4 font-semibold tracking-tight text-2xl leading-tight text-balance">
-                  {selected.episodeName}
+                  {formatTitle(selected.episodeName)}
                 </h3>
                 <p className="mt-2 font-mono text-xs tabular-nums text-muted-foreground">
                   {selDayKey && selDayKey !== todayKey
