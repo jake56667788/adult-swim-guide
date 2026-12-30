@@ -44,8 +44,8 @@ function norm(s?: string | null): string {
 function stripArticle(s: string): string {
   return s
     .trim()
-    .replace(/,\s*the$/i, "")
-    .replace(/^the\s+/i, "")
+    .replace(/,\s*(the|an|a)$/i, "")
+    .replace(/^(the|an|a)\s+/i, "")
     .trim();
 }
 
@@ -221,15 +221,28 @@ async function fetchSeasonIndex(
     if (typeof ep.episode_number === "number" && Number.isInteger(ep.episode_number)) {
       byNum.set(ep.episode_number, stillUrl);
     }
-    const tKey = norm(ep.name);
-    if (tKey && !byTitle.has(tKey)) {
-      byTitle.set(tKey, stillUrl);
+    for (const v of normTitleVariants(ep.name)) {
+      if (v && !byTitle.has(v)) {
+        byTitle.set(v, stillUrl);
+      }
     }
   }
 
   const index: SeasonIndex = { byNum, byTitle };
   setCached(seasonIndexCache, cacheKey, index);
   return index;
+}
+
+function findByTitleVariants(
+  index: SeasonIndex | undefined,
+  title: string,
+): string {
+  if (!index) return "";
+  for (const v of normTitleVariants(title)) {
+    const hit = index.byTitle.get(v);
+    if (hit) return hit;
+  }
+  return "";
 }
 
 async function resolveMovieBackdrop(
@@ -275,7 +288,7 @@ async function resolveMovieBackdrop(
     }
   }
 
-  // 2. Conservative fallback: match after stripping leading "The " / trailing ", The"
+  // 2. Conservative fallback: match after stripping leading/trailing "The", "A", or "An"
   if (!matchedBackdrop && exactStripped) {
     for (const m of results) {
       if (typeof m?.backdrop_path !== "string" || !m.backdrop_path.startsWith("/")) {
@@ -371,7 +384,6 @@ export async function POST(req: NextRequest) {
       await loadSeasons(Array.from(requestedSeasons));
 
       const matchInMap = (ep: EpisodeQuery): string => {
-        const key = norm(ep.name);
         if (
           ep.season !== null &&
           ep.season !== undefined &&
@@ -381,14 +393,15 @@ export async function POST(req: NextRequest) {
           const byNum = seasonIndices.get(ep.season)?.byNum.get(ep.episode);
           if (byNum) return byNum;
         }
-        if (ep.season !== null && ep.season !== undefined && key) {
-          const bySeasonTitle = seasonIndices.get(ep.season)?.byTitle.get(key);
+        if (ep.season !== null && ep.season !== undefined) {
+          const bySeasonTitle = findByTitleVariants(
+            seasonIndices.get(ep.season),
+            ep.name,
+          );
           if (bySeasonTitle) return bySeasonTitle;
         }
-        if (key) {
-          const special = seasonIndices.get(0)?.byTitle.get(key);
-          if (special) return special;
-        }
+        const special = findByTitleVariants(seasonIndices.get(0), ep.name);
+        if (special) return special;
         return "";
       };
 
@@ -412,7 +425,7 @@ export async function POST(req: NextRequest) {
           if (!key) continue;
           let found = "";
           for (const idx of seasonIndices.values()) {
-            const hit = idx.byTitle.get(key);
+            const hit = findByTitleVariants(idx, ep.name);
             if (hit) {
               found = hit;
               break;
