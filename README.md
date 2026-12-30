@@ -154,6 +154,20 @@ The frontend runs at <http://localhost:3000>. Because the JSON/XMLTV endpoints l
 
 Alternatively, `vercel dev` runs the whole hybrid project (Next.js + Python function) in one go.
 
+## Self-Hosting (Docker)
+
+Run both the Next.js frontend and the Python API locally with Docker Compose:
+
+```sh
+cp .env.example .env   # optional (e.g. to set TMDB_API_KEY or REFRESH_SECRET)
+docker compose up --build
+```
+
+- **Web guide:** <http://localhost:3000>
+- **Combined XMLTV feed:** <http://localhost:3000/epg.xml>
+
+Inside Compose, Next.js proxies `/api/*` and `/epg*.xml` to the internal `api` container (`http://api:3101`, running `api_server.py` around `api/index.py`). `/api/tmdb-stills` is served directly by Next.js and is automatically skipped when `TMDB_API_KEY` is unset.
+
 ## Environment variables
 
 | Variable | Required | Description |
