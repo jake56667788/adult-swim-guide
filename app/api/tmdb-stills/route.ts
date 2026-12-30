@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { CHANNEL_META, CHANNEL_NAMES, FALLBACK_SHOWS } from "@/lib/meta";
 
 const TMDB_API_BASE = "https://api.themoviedb.org/3";
 const TMDB_IMG_BASE = "https://image.tmdb.org/t/p/w500";
@@ -14,6 +15,7 @@ type EpisodeQuery = {
 };
 
 type RequestBody = {
+  slug?: unknown;
   showTitle?: unknown;
   episodes?: unknown;
 };
@@ -31,11 +33,52 @@ type CacheEntry<T> = {
 const showIdCache = new Map<string, CacheEntry<number | null>>();
 const seasonNumsCache = new Map<number, CacheEntry<number[]>>();
 const seasonIndexCache = new Map<string, CacheEntry<SeasonIndex | null>>();
+const movieBackdropCache = new Map<string, CacheEntry<string>>();
 
 function norm(s?: string | null): string {
   return String(s || "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "");
+}
+
+function stripArticle(s: string): string {
+  return s
+    .trim()
+    .replace(/,\s*the$/i, "")
+    .replace(/^the\s+/i, "")
+    .trim();
+}
+
+function normTitleVariants(s?: string | null): string[] {
+  const raw = String(s || "").trim();
+  if (!raw) return [];
+  const full = norm(raw);
+  const stripped = norm(stripArticle(raw));
+  if (!full) return [];
+  return stripped && stripped !== full ? [full, stripped] : [full];
+}
+
+// Allowlist built from the repo's known channels so arbitrary titles can't burn TMDB quota.
+const ALLOWED_SHOW_BY_NORM_NAME = new Map<string, string>();
+for (const show of FALLBACK_SHOWS) {
+  const key = norm(show.name);
+  if (key) ALLOWED_SHOW_BY_NORM_NAME.set(key, show.name);
+}
+for (const [slug, name] of Object.entries(CHANNEL_NAMES)) {
+  const key = norm(name);
+  if (key) ALLOWED_SHOW_BY_NORM_NAME.set(key, name);
+  const slugKey = norm(slug);
+  if (slugKey && !ALLOWED_SHOW_BY_NORM_NAME.has(slugKey)) {
+    ALLOWED_SHOW_BY_NORM_NAME.set(slugKey, name);
+  }
+}
+
+function resolveAllowedShowTitle(slug: string, showTitle: string): string | null {
+  if (slug && Object.prototype.hasOwnProperty.call(CHANNEL_META, slug)) {
+    return CHANNEL_NAMES[slug] ?? ALLOWED_SHOW_BY_NORM_NAME.get(norm(slug)) ?? null;
+  }
+  const byTitle = ALLOWED_SHOW_BY_NORM_NAME.get(norm(showTitle));
+  return byTitle ?? null;
 }
 
 function getCached<T>(map: Map<string, CacheEntry<T>>, key: string): T | undefined;
@@ -189,6 +232,70 @@ async function fetchSeasonIndex(
   return index;
 }
 
+async function resolveMovieBackdrop(
+  title: string,
+  apiKey: string,
+): Promise<string> {
+  const cleanQuery = stripArticle(title);
+  const queryKey = norm(cleanQuery || title);
+  if (!queryKey) return "";
+
+  const cached = getCached(movieBackdropCache, queryKey);
+  if (cached !== undefined) return cached;
+
+  type MovieSearchRes = {
+    results?: Array<{
+      title?: string;
+      original_title?: string;
+      backdrop_path?: string | null;
+    }>;
+  };
+  const data = await tmdbGet<MovieSearchRes>("/search/movie", apiKey, {
+    query: cleanQuery || title,
+    include_adult: "true",
+  });
+
+  const results = Array.isArray(data?.results) ? data.results : [];
+  const wantedVariants = new Set(normTitleVariants(title));
+  const exactFull = norm(title);
+  const exactStripped = norm(cleanQuery);
+
+  let matchedBackdrop = "";
+
+  // 1. Prefer exact normalized title match
+  for (const m of results) {
+    if (typeof m?.backdrop_path !== "string" || !m.backdrop_path.startsWith("/")) {
+      continue;
+    }
+    const t = norm(m.title);
+    const ot = norm(m.original_title);
+    if (t === exactFull || ot === exactFull) {
+      matchedBackdrop = `${TMDB_IMG_BASE}${m.backdrop_path}`;
+      break;
+    }
+  }
+
+  // 2. Conservative fallback: match after stripping leading "The " / trailing ", The"
+  if (!matchedBackdrop && exactStripped) {
+    for (const m of results) {
+      if (typeof m?.backdrop_path !== "string" || !m.backdrop_path.startsWith("/")) {
+        continue;
+      }
+      const candidates = [
+        ...normTitleVariants(m.title),
+        ...normTitleVariants(m.original_title),
+      ];
+      if (candidates.some((c) => wantedVariants.has(c))) {
+        matchedBackdrop = `${TMDB_IMG_BASE}${m.backdrop_path}`;
+        break;
+      }
+    }
+  }
+
+  setCached(movieBackdropCache, queryKey, matchedBackdrop);
+  return matchedBackdrop;
+}
+
 function asInt(v: unknown): number | null {
   return typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null;
 }
@@ -201,11 +308,18 @@ export async function POST(req: NextRequest) {
     }
 
     const body = (await req.json().catch(() => null)) as RequestBody | null;
-    const showTitle =
+    const rawSlug = typeof body?.slug === "string" ? body.slug.trim() : "";
+    const rawShowTitle =
       typeof body?.showTitle === "string" ? body.showTitle.trim() : "";
     const rawEpisodes = Array.isArray(body?.episodes) ? body.episodes : [];
 
-    if (!showTitle || !rawEpisodes.length) {
+    if ((!rawSlug && !rawShowTitle) || !rawEpisodes.length) {
+      return NextResponse.json({ stills: {} });
+    }
+
+    // Lock endpoint to known repository channels only.
+    const showTitle = resolveAllowedShowTitle(rawSlug, rawShowTitle);
+    if (!showTitle) {
       return NextResponse.json({ stills: {} });
     }
 
@@ -226,90 +340,107 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ stills: {} });
     }
 
-    const tvId = await resolveShowId(showTitle, apiKey);
-    if (!tvId) {
-      return NextResponse.json({ stills: {} });
-    }
-
-    // Collect explicit season numbers + Season 0 (specials).
-    const requestedSeasons = new Set<number>([0]);
-    for (const ep of episodes) {
-      if (ep.season !== null && ep.season !== undefined) {
-        requestedSeasons.add(ep.season);
-      }
-    }
-
-    const seasonIndices = new Map<number, SeasonIndex>();
-    const loadSeasons = async (nums: number[]) => {
-      const toFetch = nums.filter((n) => !seasonIndices.has(n));
-      if (!toFetch.length) return;
-      const results = await Promise.all(
-        toFetch.map(async (n) => ({
-          n,
-          idx: await fetchSeasonIndex(tvId, n, apiKey),
-        })),
-      );
-      for (const { n, idx } of results) {
-        if (idx) seasonIndices.set(n, idx);
-      }
-    };
-
-    await loadSeasons(Array.from(requestedSeasons));
-
     const stills: Record<string, string> = {};
     const unresolved: EpisodeQuery[] = [];
 
-    const matchInMap = (ep: EpisodeQuery): string => {
-      const key = norm(ep.name);
-      // 1. Exact season + episode number match
-      if (
-        ep.season !== null &&
-        ep.season !== undefined &&
-        ep.episode !== null &&
-        ep.episode !== undefined
-      ) {
-        const byNum = seasonIndices.get(ep.season)?.byNum.get(ep.episode);
-        if (byNum) return byNum;
+    const tvId = await resolveShowId(showTitle, apiKey);
+    if (tvId) {
+      // Collect explicit season numbers + Season 0 (specials).
+      const requestedSeasons = new Set<number>([0]);
+      for (const ep of episodes) {
+        if (ep.season !== null && ep.season !== undefined) {
+          requestedSeasons.add(ep.season);
+        }
       }
-      // 2. Normalized title match in requested season (if provided)
-      if (ep.season !== null && ep.season !== undefined && key) {
-        const bySeasonTitle = seasonIndices.get(ep.season)?.byTitle.get(key);
-        if (bySeasonTitle) return bySeasonTitle;
-      }
-      // 3. Season 0 specials match by normalized title
-      if (key) {
-        const special = seasonIndices.get(0)?.byTitle.get(key);
-        if (special) return special;
-      }
-      return "";
-    };
 
-    for (const ep of episodes) {
-      const hit = matchInMap(ep);
-      if (hit) {
-        stills[norm(ep.name)] = hit;
-      } else {
-        unresolved.push(ep);
-      }
-    }
+      const seasonIndices = new Map<number, SeasonIndex>();
+      const loadSeasons = async (nums: number[]) => {
+        const toFetch = nums.filter((n) => !seasonIndices.has(n));
+        if (!toFetch.length) return;
+        const results = await Promise.all(
+          toFetch.map(async (n) => ({
+            n,
+            idx: await fetchSeasonIndex(tvId, n, apiKey),
+          })),
+        );
+        for (const { n, idx } of results) {
+          if (idx) seasonIndices.set(n, idx);
+        }
+      };
 
-    // If any episodes remain unmatched, fetch remaining seasons to match by title.
-    if (unresolved.length > 0) {
-      const allSeasons = await fetchShowSeasonNumbers(tvId, apiKey);
-      const remaining = allSeasons.filter((n) => !seasonIndices.has(n));
-      await loadSeasons(remaining);
+      await loadSeasons(Array.from(requestedSeasons));
 
-      for (const ep of unresolved) {
+      const matchInMap = (ep: EpisodeQuery): string => {
         const key = norm(ep.name);
-        if (!key) continue;
-        for (const idx of seasonIndices.values()) {
-          const hit = idx.byTitle.get(key);
-          if (hit) {
-            stills[key] = hit;
-            break;
+        if (
+          ep.season !== null &&
+          ep.season !== undefined &&
+          ep.episode !== null &&
+          ep.episode !== undefined
+        ) {
+          const byNum = seasonIndices.get(ep.season)?.byNum.get(ep.episode);
+          if (byNum) return byNum;
+        }
+        if (ep.season !== null && ep.season !== undefined && key) {
+          const bySeasonTitle = seasonIndices.get(ep.season)?.byTitle.get(key);
+          if (bySeasonTitle) return bySeasonTitle;
+        }
+        if (key) {
+          const special = seasonIndices.get(0)?.byTitle.get(key);
+          if (special) return special;
+        }
+        return "";
+      };
+
+      const pendingAfterPrimary: EpisodeQuery[] = [];
+      for (const ep of episodes) {
+        const hit = matchInMap(ep);
+        if (hit) {
+          stills[norm(ep.name)] = hit;
+        } else {
+          pendingAfterPrimary.push(ep);
+        }
+      }
+
+      if (pendingAfterPrimary.length > 0) {
+        const allSeasons = await fetchShowSeasonNumbers(tvId, apiKey);
+        const remaining = allSeasons.filter((n) => !seasonIndices.has(n));
+        await loadSeasons(remaining);
+
+        for (const ep of pendingAfterPrimary) {
+          const key = norm(ep.name);
+          if (!key) continue;
+          let found = "";
+          for (const idx of seasonIndices.values()) {
+            const hit = idx.byTitle.get(key);
+            if (hit) {
+              found = hit;
+              break;
+            }
+          }
+          if (found) {
+            stills[key] = found;
+          } else {
+            unresolved.push(ep);
           }
         }
       }
+    } else {
+      unresolved.push(...episodes);
+    }
+
+    // Fallback for unresolved specials: search TMDB movies and return native 16:9 backdrop_path only.
+    if (unresolved.length > 0) {
+      await Promise.all(
+        unresolved.map(async (ep) => {
+          const key = norm(ep.name);
+          if (!key || stills[key]) return;
+          const backdrop = await resolveMovieBackdrop(ep.name, apiKey);
+          if (backdrop) {
+            stills[key] = backdrop;
+          }
+        }),
+      );
     }
 
     return NextResponse.json({ stills });
