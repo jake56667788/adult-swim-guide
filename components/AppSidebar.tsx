@@ -298,6 +298,18 @@ function SidebarBody({
             <Github className="size-4" />
           </a>
         </div>
+        <p className="text-[11px] leading-snug text-muted-foreground/70">
+          This product uses the{" "}
+          <a
+            href="https://www.themoviedb.org/"
+            target="_blank"
+            rel="noopener"
+            className="underline decoration-border underline-offset-2 transition-colors hover:text-foreground"
+          >
+            TMDB
+          </a>{" "}
+          API but is not endorsed or certified by TMDB.
+        </p>
       </div>
     </div>
   );

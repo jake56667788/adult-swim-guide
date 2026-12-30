@@ -10,9 +10,9 @@ import {
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/toast";
 import { fetchCurrent, fetchSchedule, fetchShows, refreshShow } from "@/lib/api";
-import type { CurrentResponse, ScheduleResponse, Show } from "@/lib/api";
-import { loadArt, type ArtMap } from "@/lib/art";
-import { channelName, FALLBACK_SHOWS } from "@/lib/meta";
+import type { CurrentResponse, Episode, ScheduleResponse, Show } from "@/lib/api";
+import { loadArt, loadTmdbFallbacks, type ArtMap } from "@/lib/art";
+import { CHANNEL_META, channelName, FALLBACK_SHOWS } from "@/lib/meta";
 import AppSidebar, { type RefreshState } from "./AppSidebar";
 import OnAir from "./OnAir";
 import Schedule from "./Schedule";
@@ -55,6 +55,9 @@ export default function GuideApp({
   const [art, setArt] = useState<ArtMap>({});
 
   const artStore = useRef<ArtMap>({});
+  const tvMazeSettled = useRef<Record<string, boolean>>({});
+  const currentRef = useRef<CurrentResponse | null>(initialCurrent ?? null);
+  const scheduleRef = useRef<ScheduleResponse | null>(initialSchedule ?? null);
   const slugRef = useRef(initialSlug ?? "");
   const hoursRef = useRef(6);
   const showsRef = useRef<Show[]>([]);
@@ -71,6 +74,12 @@ export default function GuideApp({
   useEffect(() => {
     showsRef.current = shows;
   }, [shows]);
+  useEffect(() => {
+    currentRef.current = current;
+  }, [current]);
+  useEffect(() => {
+    scheduleRef.current = scheduleData;
+  }, [scheduleData]);
 
   const announce = useCallback((msg: string) => {
     const el = announceRef.current;
@@ -81,14 +90,52 @@ export default function GuideApp({
     }, 60);
   }, []);
 
-  const ensureArt = useCallback((s: string) => {
-    if (!s || artStore.current[s]) return;
-    loadArt(s, artStore.current).then(() => {
-      if (artStore.current[s]) {
+  const runTmdbFallback = useCallback((s: string) => {
+    if (!s || !tvMazeSettled.current[s]) return;
+    const title =
+      showsRef.current.find((x) => x.slug === s)?.name || channelName(s);
+    if (!title) return;
+
+    const eps: Episode[] = [];
+    const cur = currentRef.current;
+    if (cur?.now_playing && cur.now_playing.slug === s) eps.push(cur.now_playing);
+    if (cur?.up_next && cur.up_next.slug === s) eps.push(cur.up_next);
+    const sched = scheduleRef.current?.schedule ?? [];
+    for (const ep of sched) {
+      if (!ep.slug || ep.slug === s) eps.push(ep);
+    }
+    if (!eps.length) return;
+
+    loadTmdbFallbacks(s, title, eps, artStore.current).then((added) => {
+      if (added) {
         setArt({ ...artStore.current });
       }
     });
   }, []);
+
+  const ensureArt = useCallback(
+    (s: string) => {
+      if (!s) return;
+      if (artStore.current[s]) {
+        tvMazeSettled.current[s] = true;
+        runTmdbFallback(s);
+        return;
+      }
+      if (!CHANNEL_META[s]?.tv) {
+        tvMazeSettled.current[s] = true;
+        runTmdbFallback(s);
+        return;
+      }
+      loadArt(s, artStore.current).then(() => {
+        tvMazeSettled.current[s] = true;
+        if (artStore.current[s]) {
+          setArt({ ...artStore.current });
+        }
+        runTmdbFallback(s);
+      });
+    },
+    [runTmdbFallback],
+  );
 
   const loadCurrent = useCallback(async (s: string) => {
     setLoadingCurrent(true);
@@ -214,6 +261,12 @@ export default function GuideApp({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Run TMDB fallback whenever episodes update after TVMaze has settled.
+  useEffect(() => {
+    if (!slug || !tvMazeSettled.current[slug]) return;
+    runTmdbFallback(slug);
+  }, [slug, current, scheduleData, shows, runTmdbFallback]);
 
   useEffect(() => {
     if (!initialSlug) return;
