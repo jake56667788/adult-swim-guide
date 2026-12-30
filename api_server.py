@@ -3,19 +3,20 @@
 import os
 import signal
 import sys
+import threading
 from http.server import ThreadingHTTPServer
 
 from api.index import handler
 
 
 def main() -> None:
-    host = os.environ.get("HOST", "0.0.0.0")
-    port = int(os.environ.get("PORT", "3101"))
+    host = os.environ.get("API_HOST") or os.environ.get("HOST", "127.0.0.1")
+    port = int(os.environ.get("API_PORT", "3101"))
     server = ThreadingHTTPServer((host, port), handler)
 
     def _shutdown(signum, _frame) -> None:
         print(f"Received signal {signum}, shutting down API server...", flush=True)
-        server.shutdown()
+        threading.Thread(target=server.shutdown, daemon=True).start()
 
     signal.signal(signal.SIGTERM, _shutdown)
     signal.signal(signal.SIGINT, _shutdown)
