@@ -156,7 +156,7 @@ Alternatively, `vercel dev` runs the whole hybrid project (Next.js + Python func
 
 ## Self-Hosting (Docker)
 
-Run both the Next.js frontend and the Python API locally with Docker Compose:
+The single-container `Dockerfile` runs both the Next.js frontend and the Python API via `start.sh` (which starts `api_server.py` on `127.0.0.1:3101` alongside Next.js). It works out of the box on single-container hosts like Render, Railway, and Fly.io, as well as locally with Docker Compose:
 
 ```sh
 cp .env.example .env   # optional (e.g. to set TMDB_API_KEY or REFRESH_SECRET)
@@ -166,7 +166,7 @@ docker compose up --build
 - **Web guide:** <http://localhost:3000>
 - **Combined XMLTV feed:** <http://localhost:3000/epg.xml>
 
-Inside Compose, Next.js proxies `/api/*` and `/epg*.xml` to the internal `api` container (`http://api:3101`, running `api_server.py` around `api/index.py`). `/api/tmdb-stills` is served directly by Next.js and is automatically skipped when `TMDB_API_KEY` is unset.
+Next.js proxies `/api/*` and `/epg*.xml` to `http://127.0.0.1:3101` inside the same container. `TMDB_API_KEY` is optional — `/api/tmdb-stills` is served directly by Next.js and is automatically skipped when unset.
 
 ## Environment variables
 
@@ -190,3 +190,6 @@ Import the repo into Vercel and deploy — no extra configuration is required fo
 
 - [Adult Swim](https://www.adultswim.com) — schedule data from the public 24/7 stream pages
 - [TVMaze](https://www.tvmaze.com) — episode descriptions, season/episode numbers, and poster art
+- [TMDB](https://www.themoviedb.org) — optional episode stills when `TMDB_API_KEY` is configured (this product uses the TMDB API but is not endorsed or certified by TMDB)
+
+This is an unofficial fan-made guide. No video is hosted or streamed — all watch links point directly to [Adult Swim](https://www.adultswim.com).
