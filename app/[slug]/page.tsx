@@ -7,17 +7,41 @@ import { pageMeta, ROOT_DESCRIPTION, ROOT_TITLE, SITE_URL } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
+const SAFE_HOST_RE = /^(?:\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+)(?::\d{1,5})?$/;
+
+function firstHeaderValue(value: string | null): string {
+  return value?.split(",")[0]?.trim() ?? "";
+}
+
+function getChannelName(slug: string): string | undefined {
+  return Object.prototype.hasOwnProperty.call(CHANNEL_NAMES, slug)
+    ? CHANNEL_NAMES[slug]
+    : undefined;
+}
+
 async function resolveOrigin(): Promise<string> {
   try {
     const h = await headers();
-    const host = h.get("x-forwarded-host") || h.get("host");
-    if (host) {
+    const host =
+      firstHeaderValue(h.get("x-forwarded-host")) ||
+      firstHeaderValue(h.get("host"));
+    if (host && SAFE_HOST_RE.test(host)) {
+      const hostname =
+        host.includes(":") && !host.endsWith("]")
+          ? host.slice(0, host.lastIndexOf(":")).toLowerCase()
+          : host.toLowerCase();
+      const isLocal =
+        hostname === "localhost" ||
+        hostname === "127.0.0.1" ||
+        hostname === "[::1]";
+      const rawProto = firstHeaderValue(h.get("x-forwarded-proto")).toLowerCase();
       const proto =
-        h.get("x-forwarded-proto") ||
-        (host.startsWith("localhost") || host.startsWith("127.0.0.1")
-          ? "http"
-          : "https");
-      return `${proto}://${host}`;
+        rawProto === "http" || rawProto === "https"
+          ? rawProto
+          : isLocal
+            ? "http"
+            : "https";
+      return new URL(`${proto}://${host}`).origin;
     }
   } catch {
     // Fallback to configured site URL if request headers are unavailable.
@@ -44,7 +68,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const name = CHANNEL_NAMES[slug];
+  const name = getChannelName(slug);
   if (!name) {
     return {
       ...pageMeta(ROOT_TITLE, ROOT_DESCRIPTION, "/"),
@@ -67,7 +91,7 @@ export default async function ChannelPage({
   let initialCurrent: CurrentResponse | null = null;
   let initialSchedule: ScheduleResponse | null = null;
 
-  if (CHANNEL_NAMES[slug]) {
+  if (getChannelName(slug)) {
     const origin = await resolveOrigin();
     const encoded = encodeURIComponent(slug);
     [initialCurrent, initialSchedule] = await Promise.all([

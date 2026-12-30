@@ -63,14 +63,12 @@ function ChannelRow({
   show,
   active,
   pinned,
-  tabIndex,
   onSelect,
   onTogglePin,
 }: {
   show: Show;
   active: boolean;
   pinned: boolean;
-  tabIndex: number;
   onSelect: (slug: string) => void;
   onTogglePin: (slug: string) => void;
 }) {
@@ -88,7 +86,6 @@ function ChannelRow({
         type="button"
         data-channel-item="true"
         aria-current={active ? "page" : undefined}
-        tabIndex={tabIndex}
         onClick={() => onSelect(show.slug)}
         className="min-w-0 flex-1 truncate rounded-md px-3 py-2 text-left text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
@@ -137,28 +134,24 @@ function SidebarBody({
   const onKeyDown = (e: React.KeyboardEvent) => {
     const root = listRef.current;
     if (!root) return;
-    const tabs = Array.from(
+    const items = Array.from(
       root.querySelectorAll<HTMLButtonElement>('[data-channel-item="true"]'),
     );
-    const i = tabs.indexOf(document.activeElement as HTMLButtonElement);
+    const i = items.indexOf(document.activeElement as HTMLButtonElement);
     if (i < 0) return;
     let j: number | null = null;
-    if (e.key === "ArrowDown") j = (i + 1) % tabs.length;
-    else if (e.key === "ArrowUp") j = (i - 1 + tabs.length) % tabs.length;
+    if (e.key === "ArrowDown") j = (i + 1) % items.length;
+    else if (e.key === "ArrowUp") j = (i - 1 + items.length) % items.length;
     else if (e.key === "Home") j = 0;
-    else if (e.key === "End") j = tabs.length - 1;
+    else if (e.key === "End") j = items.length - 1;
     if (j === null) return;
     e.preventDefault();
-    tabs[i].tabIndex = -1;
-    tabs[j].tabIndex = 0;
-    tabs[j].focus();
+    items[j].focus();
   };
 
   const pinnedSet = new Set(pinned);
   const pinnedShows = shows.filter((s) => pinnedSet.has(s.slug));
   const otherShows = shows.filter((s) => !pinnedSet.has(s.slug));
-  const orderedShows = [...pinnedShows, ...otherShows];
-  const firstTabSlug = orderedShows[0]?.slug;
 
   const refreshLabel =
     refreshState === "busy"
@@ -202,7 +195,6 @@ function SidebarBody({
                       show={s}
                       active={on}
                       pinned
-                      tabIndex={on || (!slug && s.slug === firstTabSlug) ? 0 : -1}
                       onSelect={onSelect}
                       onTogglePin={onTogglePin}
                     />
@@ -226,7 +218,6 @@ function SidebarBody({
                   show={s}
                   active={on}
                   pinned={false}
-                  tabIndex={on || (!slug && s.slug === firstTabSlug) ? 0 : -1}
                   onSelect={onSelect}
                   onTogglePin={onTogglePin}
                 />
