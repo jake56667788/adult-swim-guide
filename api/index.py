@@ -549,7 +549,7 @@ def format_episode(episode, slug):
     with data_lock:
         lookups = episode_lookups.get(slug, {})
         descs = episode_descriptions.get(slug, {})
-        if (not season or not ep_num) and norm_name in lookups:
+        if (season is None or ep_num is None or (season == 0 and ep_num == 0)) and norm_name in lookups:
             season, ep_num = lookups[norm_name]
         description = descs.get(norm_name, "No description available.")
 
@@ -722,7 +722,7 @@ def generate_epg_xml(slugs=None):
             season = _as_int(episode.get("seasonNumber"))
             ep_num = _as_int(episode.get("episodeNumber"))
 
-            if (not season or not ep_num) and norm_name in lookups:
+            if (season is None or ep_num is None or (season == 0 and ep_num == 0)) and norm_name in lookups:
                 season, ep_num = lookups[norm_name]
 
             if season and ep_num:
@@ -824,8 +824,27 @@ class handler(BaseHTTPRequestHandler):
         )
 
     def do_OPTIONS(self):
+        origin = self.headers.get("Origin", "")
+        allowed_origin = (
+            os.environ.get("ALLOWED_ORIGIN")
+            or os.environ.get("NEXT_PUBLIC_SITE_URL")
+            or ""
+        ).rstrip("/")
+        host = self.headers.get("Host", "")
+        parsed_origin = urlparse(origin) if origin else None
+        is_same_origin = bool(
+            parsed_origin and parsed_origin.netloc and host and parsed_origin.netloc == host
+        )
+        cors_origin = ""
+        if allowed_origin and origin == allowed_origin:
+            cors_origin = allowed_origin
+        elif is_same_origin:
+            cors_origin = origin
+
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
+        if cors_origin:
+            self.send_header("Access-Control-Allow-Origin", cors_origin)
+            self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header(
             "Access-Control-Allow-Headers",
