@@ -376,7 +376,10 @@ export async function POST(req: NextRequest) {
     // Lock endpoint to known repository channels only.
     const showTitle = resolveAllowedShowTitle(rawSlug, rawShowTitle);
     if (!showTitle) {
-      return NextResponse.json({ stills: {} });
+      return NextResponse.json(
+        { error: "Show not allowed. This isn't a free TMDB proxy—go grab your own key." },
+        { status: 403 },
+      );
     }
 
     const episodes: EpisodeQuery[] = [];
