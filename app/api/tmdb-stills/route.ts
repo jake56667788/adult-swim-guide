@@ -4,11 +4,15 @@ import { CHANNEL_META, CHANNEL_NAMES, FALLBACK_SHOWS } from "@/lib/meta";
 const TMDB_API_BASE = "https://api.themoviedb.org/3";
 const TMDB_IMG_BASE = "https://image.tmdb.org/t/p/w500";
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+const ERROR_CACHE_TTL_MS = 45 * 1000; // 45 seconds for transient upstream errors
 const FETCH_TIMEOUT_MS = 5000;
 const MAX_EPISODES = 200;
 const MAX_SEASONS = 20;
 const MAX_CONCURRENCY = 5;
-const EDGE_CACHE_HEADER = "public, s-maxage=3600, stale-while-revalidate=86400";
+const MAX_SHOW_CACHE_ENTRIES = 100;
+const MAX_SEASON_NUMS_CACHE_ENTRIES = 100;
+const MAX_SEASON_INDEX_CACHE_ENTRIES = 300;
+const MAX_MOVIE_CACHE_ENTRIES = 500;
 
 type EpisodeQuery = {
   name: string;
@@ -31,6 +35,10 @@ type CacheEntry<T> = {
   value: T;
   expiresAt: number;
 };
+
+type TmdbResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; status: number | null; transient: boolean };
 
 const showIdCache = new Map<string, CacheEntry<number | null>>();
 const seasonNumsCache = new Map<number, CacheEntry<number[]>>();
@@ -133,24 +141,49 @@ function getCached<T>(
     map.delete(key);
     return undefined;
   }
+  // Refresh insertion order for simple LRU eviction.
+  map.delete(key);
+  map.set(key, entry);
   return entry.value;
 }
 
-function setCached<T>(map: Map<string, CacheEntry<T>>, key: string, value: T): void;
-function setCached<T>(map: Map<number, CacheEntry<T>>, key: number, value: T): void;
+function setCached<T>(
+  map: Map<string, CacheEntry<T>>,
+  key: string,
+  value: T,
+  maxEntries: number,
+  ttlMs?: number,
+): void;
+function setCached<T>(
+  map: Map<number, CacheEntry<T>>,
+  key: number,
+  value: T,
+  maxEntries: number,
+  ttlMs?: number,
+): void;
 function setCached<T>(
   map: Map<string | number, CacheEntry<T>>,
   key: string | number,
   value: T,
+  maxEntries: number,
+  ttlMs: number = CACHE_TTL_MS,
 ): void {
-  map.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+  if (map.has(key)) {
+    map.delete(key);
+  } else if (map.size >= maxEntries) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey !== undefined) {
+      map.delete(oldestKey);
+    }
+  }
+  map.set(key, { value, expiresAt: Date.now() + ttlMs });
 }
 
 async function tmdbGet<T>(
   path: string,
   apiKey: string,
   params?: Record<string, string>,
-): Promise<T | null> {
+): Promise<TmdbResult<T>> {
   const url = new URL(`${TMDB_API_BASE}${path}`);
   url.searchParams.set("api_key", apiKey);
   if (params) {
@@ -163,10 +196,12 @@ async function tmdbGet<T>(
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       headers: { Accept: "application/json" },
     });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
+    if (!res.ok) {
+      return { ok: false, status: res.status, transient: res.status !== 404 };
+    }
+    return { ok: true, data: (await res.json()) as T };
   } catch {
-    return null;
+    return { ok: false, status: null, transient: true };
   }
 }
 
@@ -183,14 +218,25 @@ async function resolveShowId(
   type SearchRes = {
     results?: Array<{ id?: number; name?: string; original_name?: string }>;
   };
-  const data = await tmdbGet<SearchRes>("/search/tv", apiKey, {
+  const res = await tmdbGet<SearchRes>("/search/tv", apiKey, {
     query: showTitle,
     include_adult: "true",
   });
 
-  const results = Array.isArray(data?.results) ? data.results : [];
+  if (!res.ok) {
+    setCached(
+      showIdCache,
+      key,
+      null,
+      MAX_SHOW_CACHE_ENTRIES,
+      res.transient ? ERROR_CACHE_TTL_MS : CACHE_TTL_MS,
+    );
+    return null;
+  }
+
+  const results = Array.isArray(res.data?.results) ? res.data.results : [];
   if (!results.length) {
-    setCached(showIdCache, key, null);
+    setCached(showIdCache, key, null, MAX_SHOW_CACHE_ENTRIES);
     return null;
   }
 
@@ -199,7 +245,7 @@ async function resolveShowId(
   );
   const picked = exact ?? results[0];
   const id = typeof picked?.id === "number" ? picked.id : null;
-  setCached(showIdCache, key, id);
+  setCached(showIdCache, key, id, MAX_SHOW_CACHE_ENTRIES);
   return id;
 }
 
@@ -213,15 +259,26 @@ async function fetchShowSeasonNumbers(
   type ShowRes = {
     seasons?: Array<{ season_number?: number }>;
   };
-  const data = await tmdbGet<ShowRes>(`/tv/${tvId}`, apiKey);
-  const nums = Array.isArray(data?.seasons)
-    ? data.seasons
+  const res = await tmdbGet<ShowRes>(`/tv/${tvId}`, apiKey);
+  if (!res.ok) {
+    setCached(
+      seasonNumsCache,
+      tvId,
+      [],
+      MAX_SEASON_NUMS_CACHE_ENTRIES,
+      res.transient ? ERROR_CACHE_TTL_MS : CACHE_TTL_MS,
+    );
+    return [];
+  }
+
+  const nums = Array.isArray(res.data?.seasons)
+    ? res.data.seasons
         .map((s) => s?.season_number)
         .filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0)
         .slice(0, MAX_SEASONS)
     : [];
 
-  setCached(seasonNumsCache, tvId, nums);
+  setCached(seasonNumsCache, tvId, nums, MAX_SEASON_NUMS_CACHE_ENTRIES);
   return nums;
 }
 
@@ -241,18 +298,29 @@ async function fetchSeasonIndex(
       still_path?: string | null;
     }>;
   };
-  const data = await tmdbGet<SeasonRes>(
+  const res = await tmdbGet<SeasonRes>(
     `/tv/${tvId}/season/${seasonNumber}`,
     apiKey,
   );
-  if (!data || !Array.isArray(data.episodes)) {
-    setCached(seasonIndexCache, cacheKey, null);
+  if (!res.ok) {
+    setCached(
+      seasonIndexCache,
+      cacheKey,
+      null,
+      MAX_SEASON_INDEX_CACHE_ENTRIES,
+      res.transient ? ERROR_CACHE_TTL_MS : CACHE_TTL_MS,
+    );
+    return null;
+  }
+
+  if (!Array.isArray(res.data?.episodes)) {
+    setCached(seasonIndexCache, cacheKey, null, MAX_SEASON_INDEX_CACHE_ENTRIES);
     return null;
   }
 
   const byNum = new Map<number, string>();
   const byTitle = new Map<string, string>();
-  for (const ep of data.episodes) {
+  for (const ep of res.data.episodes) {
     // Only native 16:9 episode still_path URLs — never portrait posters.
     if (typeof ep?.still_path !== "string" || !ep.still_path.startsWith("/")) {
       continue;
@@ -269,7 +337,7 @@ async function fetchSeasonIndex(
   }
 
   const index: SeasonIndex = { byNum, byTitle };
-  setCached(seasonIndexCache, cacheKey, index);
+  setCached(seasonIndexCache, cacheKey, index, MAX_SEASON_INDEX_CACHE_ENTRIES);
   return index;
 }
 
@@ -306,12 +374,23 @@ async function resolveMovieBackdrop(
       backdrop_path?: string | null;
     }>;
   };
-  const data = await tmdbGet<MovieSearchRes>("/search/movie", apiKey, {
+  const res = await tmdbGet<MovieSearchRes>("/search/movie", apiKey, {
     query: cleanQuery || title,
     include_adult: "true",
   });
 
-  const results = Array.isArray(data?.results) ? data.results : [];
+  if (!res.ok) {
+    setCached(
+      movieBackdropCache,
+      queryKey,
+      "",
+      MAX_MOVIE_CACHE_ENTRIES,
+      res.transient ? ERROR_CACHE_TTL_MS : CACHE_TTL_MS,
+    );
+    return "";
+  }
+
+  const results = Array.isArray(res.data?.results) ? res.data.results : [];
   const wantedVariants = new Set(normTitleVariants(title));
   const exactFull = norm(title);
   const exactStripped = norm(cleanQuery);
@@ -348,7 +427,7 @@ async function resolveMovieBackdrop(
     }
   }
 
-  setCached(movieBackdropCache, queryKey, matchedBackdrop);
+  setCached(movieBackdropCache, queryKey, matchedBackdrop, MAX_MOVIE_CACHE_ENTRIES);
   return matchedBackdrop;
 }
 
@@ -502,10 +581,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    return NextResponse.json(
-      { stills },
-      { headers: { "Cache-Control": EDGE_CACHE_HEADER } },
-    );
+    return NextResponse.json({ stills });
   } catch {
     return NextResponse.json({ stills: {} });
   }
