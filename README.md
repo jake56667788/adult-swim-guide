@@ -168,6 +168,27 @@ docker compose up --build
 
 Next.js proxies `/api/*` and `/epg*.xml` to `http://127.0.0.1:3101` inside the same container. `TMDB_API_KEY` is optional — `/api/tmdb-stills` is served directly by Next.js and is automatically skipped when unset.
 
+### Updating
+
+**Docker Compose:**
+
+```sh
+git pull && docker compose up --build -d
+```
+
+**Plain Docker (`Dockerfile`):**
+
+```sh
+git pull
+docker build -t adult-swim-guide .
+docker rm -f adult-swim-guide
+docker run -d --name adult-swim-guide -p 3000:3000 --restart unless-stopped adult-swim-guide
+```
+
+If you use a `.env` file, add `--env-file .env` to the `docker run` command.
+
+Hosted platforms like Render, Railway, and Vercel auto-update on push to `main`.
+
 ## Environment variables
 
 | Variable | Required | Description |
