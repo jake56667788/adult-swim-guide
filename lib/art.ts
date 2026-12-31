@@ -12,10 +12,16 @@ export type ArtMap = Record<string, ArtEntry | undefined>;
 export const norm = (s?: string | null) =>
   String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 
+const TMDB_MISS_RETRY_MS = 5 * 60 * 1000; // 5 minutes
+
 const cache: ArtMap = {};
 const inflight: Record<string, Promise<ArtEntry | undefined> | undefined> = {};
-const tmdbQueried: Record<string, Set<string> | undefined> = {};
+const tmdbQueried: Record<string, Map<string, number> | undefined> = {};
 const tmdbInflight: Record<string, Promise<boolean> | undefined> = {};
+const tmdbPending: Record<
+  string,
+  { showTitle: string; episodes: Map<string, Episode>; store: ArtMap } | undefined
+> = {};
 
 const httpsUrl = (u: unknown) =>
   typeof u === "string" ? u.replace(/^http:/, "https:") : "";
@@ -87,10 +93,10 @@ export function loadTmdbFallbacks(
   store: ArtMap,
 ): Promise<boolean> {
   if (!slug || !showTitle || !episodes.length) return Promise.resolve(false);
-  if (tmdbInflight[slug]) return tmdbInflight[slug] as Promise<boolean>;
 
   const baseEntry = store[slug] ?? cache[slug];
-  const queried = (tmdbQueried[slug] ??= new Set<string>());
+  const queried = (tmdbQueried[slug] ??= new Map<string, number>());
+  const now = Date.now();
 
   const missingMap = new Map<
     string,
@@ -101,7 +107,11 @@ export function loadTmdbFallbacks(
     if (!name) continue;
     const key = norm(name);
     if (!key) continue;
-    if (baseEntry?.eps[key] || baseEntry?.tmdbEps?.[key] || queried.has(key)) {
+    if (baseEntry?.eps[key] || baseEntry?.tmdbEps?.[key]) {
+      continue;
+    }
+    const lastQueried = queried.get(key);
+    if (lastQueried !== undefined && now - lastQueried < TMDB_MISS_RETRY_MS) {
       continue;
     }
     if (!missingMap.has(key)) {
@@ -115,12 +125,32 @@ export function loadTmdbFallbacks(
     }
   }
 
+  if (tmdbInflight[slug]) {
+    if (missingMap.size) {
+      const pending = (tmdbPending[slug] ??= {
+        showTitle,
+        episodes: new Map<string, Episode>(),
+        store,
+      });
+      pending.showTitle = showTitle;
+      pending.store = store;
+      for (const ep of episodes) {
+        const key = norm(ep?.episodeName?.trim());
+        if (key && missingMap.has(key) && !pending.episodes.has(key)) {
+          pending.episodes.set(key, ep);
+        }
+      }
+    }
+    return tmdbInflight[slug] as Promise<boolean>;
+  }
+
   if (!missingMap.size) return Promise.resolve(false);
 
   const keys = Array.from(missingMap.keys());
-  for (const k of keys) queried.add(k);
+  for (const k of keys) queried.set(k, now);
 
   const p = (async () => {
+    let added = false;
     try {
       const res = await fetch("/api/tmdb-stills", {
         method: "POST",
@@ -136,7 +166,6 @@ export function loadTmdbFallbacks(
       const stills = data?.stills;
       if (!stills || typeof stills !== "object") return false;
 
-      let added = false;
       const entry: ArtEntry = store[slug] ??
         cache[slug] ?? { poster: "", eps: {}, epsFull: {} };
       const nextTmdb: Record<string, string> = { ...(entry.tmdbEps ?? {}) };
@@ -157,11 +186,19 @@ export function loadTmdbFallbacks(
       }
       return added;
     } catch {
-      // Allow retry on a subsequent poll if the request itself failed.
+      // Allow immediate retry on a subsequent poll if the request itself failed.
       for (const k of keys) queried.delete(k);
       return false;
     } finally {
       tmdbInflight[slug] = undefined;
+      const pending = tmdbPending[slug];
+      if (pending) {
+        tmdbPending[slug] = undefined;
+        const queued = Array.from(pending.episodes.values());
+        if (queued.length) {
+          void loadTmdbFallbacks(slug, pending.showTitle, queued, pending.store);
+        }
+      }
     }
   })();
 
