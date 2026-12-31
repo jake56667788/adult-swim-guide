@@ -44,6 +44,6 @@ export const channelName = (slug: string) => CHANNEL_NAMES[slug] ?? "";
 export function formatTitle(s?: string | null): string {
   const raw = (s ?? "").trim();
   const m = raw.match(/^(.*),\s*(The|An|A)$/i);
-  if (!m) return raw;
+  if (!m || !m[1].trim()) return raw;
   return `${m[2]} ${m[1].trim()}`;
 }
