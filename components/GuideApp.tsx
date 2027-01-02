@@ -244,6 +244,8 @@ export default function GuideApp({
         slugRef.current = target;
         setSlug(target);
         ensureArt(target);
+        if (!initialCurrent) loadCurrent(target);
+        if (!initialSchedule) loadSchedule(target, hoursRef.current);
       } else {
         startChannel(target);
       }
