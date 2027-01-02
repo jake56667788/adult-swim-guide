@@ -146,59 +146,96 @@ export function loadTmdbFallbacks(
 
   if (!missingMap.size) return Promise.resolve(false);
 
-  const keys = Array.from(missingMap.keys());
-  for (const k of keys) queried.set(k, now);
-
   const p = (async () => {
-    let added = false;
+    let anyAdded = false;
+    let currentShowTitle = showTitle;
+    let currentStore = store;
+    let currentMissing = missingMap;
+
     try {
-      const res = await fetch("/api/tmdb-stills", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          slug,
-          showTitle,
-          episodes: Array.from(missingMap.values()),
-        }),
-      });
-      if (!res.ok) throw new Error(`tmdb-stills ${res.status}`);
-      const data = (await res.json()) as { stills?: Record<string, string> };
-      const stills = data?.stills;
-      if (!stills || typeof stills !== "object") return false;
+      while (currentMissing.size) {
+        const keys = Array.from(currentMissing.keys());
+        const batchNow = Date.now();
+        for (const k of keys) queried.set(k, batchNow);
 
-      const entry: ArtEntry = store[slug] ??
-        cache[slug] ?? { poster: "", eps: {}, epsFull: {} };
-      const nextTmdb: Record<string, string> = { ...(entry.tmdbEps ?? {}) };
+        try {
+          const res = await fetch("/api/tmdb-stills", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              slug,
+              showTitle: currentShowTitle,
+              episodes: Array.from(currentMissing.values()),
+            }),
+          });
+          if (!res.ok) throw new Error(`tmdb-stills ${res.status}`);
+          const data = (await res.json()) as { stills?: Record<string, string> };
+          const stills = data?.stills;
 
-      for (const [k, url] of Object.entries(stills)) {
-        if (typeof url === "string" && url.startsWith("https://")) {
-          if (!nextTmdb[k]) {
-            nextTmdb[k] = url;
-            added = true;
+          if (stills && typeof stills === "object") {
+            let added = false;
+            const entry: ArtEntry = currentStore[slug] ??
+              cache[slug] ?? { poster: "", eps: {}, epsFull: {} };
+            const nextTmdb: Record<string, string> = { ...(entry.tmdbEps ?? {}) };
+
+            for (const [k, url] of Object.entries(stills)) {
+              if (typeof url === "string" && url.startsWith("https://")) {
+                if (!nextTmdb[k]) {
+                  nextTmdb[k] = url;
+                  added = true;
+                }
+              }
+            }
+
+            if (added) {
+              const updated: ArtEntry = { ...entry, tmdbEps: nextTmdb };
+              cache[slug] = updated;
+              currentStore[slug] = updated;
+              anyAdded = true;
+            }
+          }
+        } catch {
+          // Allow immediate retry on a subsequent poll if the request itself failed.
+          for (const k of keys) queried.delete(k);
+        }
+
+        const pending = tmdbPending[slug];
+        if (!pending) break;
+        tmdbPending[slug] = undefined;
+
+        currentShowTitle = pending.showTitle;
+        currentStore = pending.store;
+        const latestEntry = currentStore[slug] ?? cache[slug];
+        const nextNow = Date.now();
+        const nextMissing = new Map<
+          string,
+          { name: string; season: number | null; episode: number | null }
+        >();
+        for (const ep of pending.episodes.values()) {
+          const name = ep?.episodeName?.trim();
+          if (!name) continue;
+          const key = norm(name);
+          if (!key) continue;
+          if (latestEntry?.eps[key] || latestEntry?.tmdbEps?.[key]) continue;
+          const lastQueried = queried.get(key);
+          if (lastQueried !== undefined && nextNow - lastQueried < TMDB_MISS_RETRY_MS) {
+            continue;
+          }
+          if (!nextMissing.has(key)) {
+            nextMissing.set(key, {
+              name,
+              season:
+                typeof ep.seasonNumber === "number" ? ep.seasonNumber : null,
+              episode:
+                typeof ep.episodeNumber === "number" ? ep.episodeNumber : null,
+            });
           }
         }
+        currentMissing = nextMissing;
       }
-
-      if (added) {
-        const updated: ArtEntry = { ...entry, tmdbEps: nextTmdb };
-        cache[slug] = updated;
-        store[slug] = updated;
-      }
-      return added;
-    } catch {
-      // Allow immediate retry on a subsequent poll if the request itself failed.
-      for (const k of keys) queried.delete(k);
-      return false;
+      return anyAdded;
     } finally {
       tmdbInflight[slug] = undefined;
-      const pending = tmdbPending[slug];
-      if (pending) {
-        tmdbPending[slug] = undefined;
-        const queued = Array.from(pending.episodes.values());
-        if (queued.length) {
-          void loadTmdbFallbacks(slug, pending.showTitle, queued, pending.store);
-        }
-      }
     }
   })();
 
