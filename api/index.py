@@ -725,16 +725,17 @@ def generate_epg_xml(slugs=None):
             if (season is None or ep_num is None or (season == 0 and ep_num == 0)) and norm_name in lookups:
                 season, ep_num = lookups[norm_name]
 
-            if season and ep_num:
-                # onscreen format: S01E01
+            if season is not None and ep_num is not None and not (season == 0 and ep_num == 0):
+                # onscreen format: S01E01 (or S00E01 for specials)
                 episode_num_onscreen = SubElement(programme, "episode-num")
                 episode_num_onscreen.set("system", "onscreen")
                 episode_num_onscreen.text = f"S{season:02d}E{ep_num:02d}"
 
-                # xmltv_ns format: 0.0. (zero-indexed)
-                episode_num_xmltv = SubElement(programme, "episode-num")
-                episode_num_xmltv.set("system", "xmltv_ns")
-                episode_num_xmltv.text = f"{season - 1}.{ep_num - 1}."
+                # xmltv_ns format: 0.0. (zero-indexed; positive seasons/episodes only)
+                if season > 0 and ep_num > 0:
+                    episode_num_xmltv = SubElement(programme, "episode-num")
+                    episode_num_xmltv.set("system", "xmltv_ns")
+                    episode_num_xmltv.text = f"{season - 1}.{ep_num - 1}."
 
             category = SubElement(programme, "category")
             category.set("lang", "en")
